@@ -2,11 +2,11 @@
 
 A RuneLite plugin that turns your character into an animated picture and sends it to your Discord server.
 
-One click makes three images:
+Pick an animation, then one click makes the pictures:
 
 - `full.gif`: your whole character, gently turning
-- `head.gif`: an animated headshot
-- `head.png`: a still headshot
+- `head.gif`: an animated headshot (Standing only)
+- `head.png`: a still headshot (Standing only)
 
 They are posted by the [HotSpot67](https://github.com/Dovahnow/HotSpot67) bot and also saved in
 `.runelite/discord-avatar/` in your home folder.
@@ -22,7 +22,11 @@ You need JDK 11 or newer, and a HotSpot67 bot that has the `/avatar` command.
    A Jagex account needs extra setup for this: see "Using Jagex Accounts" on the RuneLite wiki.
 4. **Open the Discord Avatar panel** (blue circle in the sidebar), then paste the code from `/avatar`
    into the key box. If the code holds an address, the URL box fills itself in when you press the button.
-5. **Stand still** and press **Send to Discord**.
+5. **Pick an animation**, then press **Send to Discord**:
+   - **Standing**: stand still.
+   - **An emote** such as Wave, Laugh or Dance: stand still, and your character does it. It only plays on your screen.
+   - **Whatever I'm doing**: start chopping, fighting or walking within 10 seconds. One round of it is recorded,
+     up to 8 seconds.
 
 Treat your key like a password. Anyone who has it can post pictures as you.
 
@@ -53,6 +57,7 @@ your pictures and IP address can be seen on the way.
 |---|---|
 | Timed out. Stand still and try again | Stop moving, fighting or skilling, then press the button again. |
 | Images saved... To upload, paste your code | The key is empty or the URL is not valid. |
+| Timed out. Start doing something | Start an action or walk within 10 seconds of pressing the button. |
 | Upload failed | The bot is not running, avatar uploads are off, or the URL is wrong. |
 | Key not accepted | The key is wrong or was replaced, or the bot is an older version. Run `/avatar` again. |
 | Your computer's clock is wrong | It is off by more than five minutes. Turn on automatic time. |
@@ -62,6 +67,7 @@ your pictures and IP address can be seen on the way.
 
 - `./gradlew test` runs the tests.
 - `ModelRenderer` draws the character, `GifWriter` picks the GIF colours and writes the file, `Signer`
-  signs uploads, and `DiscordAvatarPlugin` captures one idle animation loop and uploads the images.
+  signs uploads, `Pose` lists the animations, `Recorder` decides which game ticks make up one whole animation, and
+  `DiscordAvatarPlugin` copies the character and uploads the images.
 - `bot/bot.py` is the original small standalone bot. HotSpot67 replaces it, so you do not need it. It uses `/link`
   instead of `/avatar`.

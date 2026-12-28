@@ -2,6 +2,7 @@ package com.discordavatar;
 
 import java.awt.GridLayout;
 import javax.swing.JButton;
+import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPasswordField;
 import javax.swing.JTextField;
@@ -23,6 +24,10 @@ class DiscordAvatarPanel extends PluginPanel
 		add(url);
 		add(new JLabel("Key or code (from /avatar in Discord)"));
 		add(key);
+		JComboBox<Pose> pose = new JComboBox<>(Pose.values());
+		pose.setSelectedItem(config.pose());
+		add(new JLabel("Animation"));
+		add(pose);
 		add(new JLabel("<html>Sends your images and IP to this URL</html>"));
 		button.addActionListener(e ->
 		{
@@ -36,6 +41,7 @@ class DiscordAvatarPanel extends PluginPanel
 			// Save what's in the boxes, then capture
 			configManager.setConfiguration("discordavatar", "url", url.getText().trim());
 			configManager.setConfiguration("discordavatar", "key", new String(key.getPassword()).trim());
+			configManager.setConfiguration("discordavatar", "pose", (Pose) pose.getSelectedItem());
 			onClick.run();
 		});
 		add(button);

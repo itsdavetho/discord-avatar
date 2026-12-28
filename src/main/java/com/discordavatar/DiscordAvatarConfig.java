@@ -21,6 +21,12 @@ public interface DiscordAvatarConfig extends Config
 		return "";
 	}
 
+	@ConfigItem(keyName = "pose", name = "Animation", description = "What your character does in the picture", position = 2, hidden = true)
+	default Pose pose()
+	{
+		return Pose.IDLE;
+	}
+
 	@Range(max = 359)
 	@ConfigItem(keyName = "angle", name = "View angle", description = "Turn the character (180 = other side)", position = 2)
 	default int angle()

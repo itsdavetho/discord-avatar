@@ -37,8 +37,6 @@ import okhttp3.Response;
 @PluginDescriptor(name = "Discord Avatar", description = "Send a GIF of your character to your Discord bot")
 public class DiscordAvatarPlugin extends Plugin
 {
-	private static final int TIMEOUT_TICKS = 500; // 10 seconds
-
 	@Inject private Client client;
 	@Inject private ClientThread clientThread;
 	@Inject private ClientToolbar toolbar;
@@ -50,9 +48,8 @@ public class DiscordAvatarPlugin extends Plugin
 	private DiscordAvatarPanel panel;
 	private NavigationButton navButton;
 
-	private final List<Frame> frames = new ArrayList<>();
-	private boolean capturing, recording;
-	private int ticks, lastAnimFrame, held;
+	private Recorder recorder; // null when not capturing
+	private Pose pose = Pose.IDLE;
 
 	@Provides
 	DiscordAvatarConfig provideConfig(ConfigManager manager)
@@ -76,7 +73,7 @@ public class DiscordAvatarPlugin extends Plugin
 	@Override
 	protected void shutDown()
 	{
-		capturing = false;
+		recorder = null;
 		toolbar.removeNavigation(navButton);
 	}
 
@@ -87,19 +84,15 @@ public class DiscordAvatarPlugin extends Plugin
 			panel.status("Log in first", false);
 			return;
 		}
-		frames.clear();
-		capturing = true;
-		recording = false;
-		ticks = 0;
-		lastAnimFrame = -1;
-		panel.status("Stand still...", true);
+		pose = config.pose();
+		recorder = new Recorder(pose);
+		panel.status(pose == Pose.LIVE ? "Do something, like chopping or walking..." : "Stand still...", true);
 	}
 
-	// Records exactly one loop of the idle animation
 	@Subscribe
 	public void onClientTick(ClientTick event)
 	{
-		if (!capturing)
+		if (recorder == null)
 		{
 			return;
 		}
@@ -109,54 +102,29 @@ public class DiscordAvatarPlugin extends Plugin
 			fail("No character found");
 			return;
 		}
-		if (++ticks > TIMEOUT_TICKS)
+		if (recorder.wantsEmote(me.getAnimation(), me.getPoseAnimation(), me.getIdlePoseAnimation()))
 		{
-			if (frames.isEmpty())
+			// Only on this screen. The game server and other players never see it.
+			me.setAnimation(pose.animation);
+			me.setAnimationFrame(0);
+		}
+		Recorder.State state = recorder.tick(me.getAnimation(), me.getAnimationFrame(),
+			me.getPoseAnimation(), me.getPoseAnimationFrame(), me.getIdlePoseAnimation(), () ->
 			{
-				fail("Timed out. Stand still and try again");
-			}
-			else
+				Model model = me.getModel();
+				return model == null ? null : copy(model);
+			});
+		if (state == Recorder.State.TIMED_OUT)
+		{
+			fail(pose == Pose.LIVE ? "Timed out. Start doing something within 10 seconds" : "Timed out. Stand still and try again");
+		}
+		else if (state == Recorder.State.DONE)
+		{
+			if (pose.emote() && me.getAnimation() == pose.animation)
 			{
-				finish();
+				me.setAnimation(-1);
 			}
-			return;
-		}
-		if (me.getAnimation() != -1 || me.getPoseAnimation() != me.getIdlePoseAnimation())
-		{
-			frames.clear(); // moved or did something: start over
-			recording = false;
-			lastAnimFrame = -1;
-			return;
-		}
-		int now = me.getPoseAnimationFrame();
-		held++;
-		if (now == lastAnimFrame)
-		{
-			return;
-		}
-		boolean wrapped = lastAnimFrame != -1 && now < lastAnimFrame;
-		lastAnimFrame = now;
-		if (recording && !frames.isEmpty())
-		{
-			frames.get(frames.size() - 1).delayMs = held * 20;
-		}
-		held = 0;
-		if (wrapped)
-		{
-			if (recording)
-			{
-				finish();
-				return;
-			}
-			recording = true;
-		}
-		if (recording)
-		{
-			Model model = me.getModel();
-			if (model != null)
-			{
-				frames.add(copy(model));
-			}
+			finish(recorder.frames());
 		}
 	}
 
@@ -196,14 +164,14 @@ public class DiscordAvatarPlugin extends Plugin
 
 	private void fail(String message)
 	{
-		capturing = false;
+		recorder = null;
 		panel.status(message, false);
 	}
 
-	private void finish()
+	private void finish(List<Frame> done)
 	{
-		capturing = false;
-		List<Frame> done = new ArrayList<>(frames);
+		recorder = null;
+		boolean standing = pose == Pose.IDLE;
 		int angle = config.angle();
 		int sway = config.sway();
 		int headSize = config.headSize();
@@ -215,7 +183,7 @@ public class DiscordAvatarPlugin extends Plugin
 				File dir = new File(RuneLite.RUNELITE_DIR, "discord-avatar");
 				dir.mkdirs();
 
-				// Full body: whole idle loops, at least 4 seconds, with one sway per GIF
+				// Full body: whole loops, at least 4 seconds, with one sway per GIF
 				int loop = done.stream().mapToInt(f -> f.delayMs).sum();
 				int total = loop * Math.max(1, (int) Math.ceil(4000.0 / loop));
 				int count = Math.max(2, total / 80);
@@ -230,6 +198,13 @@ public class DiscordAvatarPlugin extends Plugin
 				}
 				File full = new File(dir, "full.gif");
 				GifWriter.write(ModelRenderer.render(body, turns, 256, 0), bodyDelays, full);
+
+				if (!standing)
+				{
+					// The head moves out of a close-up during emotes, so only the full body is sent
+					upload(full);
+					return;
+				}
 
 				// Head: animates with the idle only, so it stays steady as an avatar
 				double[] still = new double[done.size()];
