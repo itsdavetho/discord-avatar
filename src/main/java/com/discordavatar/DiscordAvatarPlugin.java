@@ -4,6 +4,7 @@ import com.google.inject.Provides;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ScheduledExecutorService;
@@ -248,6 +249,23 @@ public class DiscordAvatarPlugin extends Plugin
 		});
 	}
 
+	private static String problem(int code)
+	{
+		switch (code)
+		{
+			case 401:
+				return "Key not accepted. Run /avatar again and paste the new code";
+			case 403:
+				return "You are not in the bot's Discord server";
+			case 412:
+				return "Your computer's clock is wrong. Turn on automatic time";
+			case 429:
+				return "Wait 30 seconds, then try again";
+			default:
+				return "Bot returned " + code;
+		}
+	}
+
 	private static Frame frameAt(List<Frame> loop, int ms)
 	{
 		for (Frame f : loop)
@@ -261,26 +279,27 @@ public class DiscordAvatarPlugin extends Plugin
 		return loop.get(loop.size() - 1);
 	}
 
-	private void upload(File... files)
+	private void upload(File... files) throws IOException
 	{
 		HttpUrl url = HttpUrl.parse(config.url());
-		boolean safe = url != null && (url.isHttps() || url.host().equals("localhost") || url.host().equals("127.0.0.1"));
-		if (!safe || config.key().isEmpty())
+		if (url == null || config.key().isEmpty())
 		{
-			panel.status("Images saved in .runelite/discord-avatar. To upload, set your key and an https URL", false);
+			panel.status("Images saved in .runelite/discord-avatar. To upload, paste your code from /avatar", false);
 			return;
 		}
 		MultipartBody.Builder builder = new MultipartBody.Builder().setType(MultipartBody.FORM);
+		List<byte[]> contents = new ArrayList<>();
 		for (File file : files)
 		{
+			byte[] data = Files.readAllBytes(file.toPath());
+			contents.add(data);
 			MediaType type = MediaType.parse(file.getName().endsWith(".png") ? "image/png" : "image/gif");
-			builder.addFormDataPart("file", file.getName(), RequestBody.create(type, file));
+			builder.addFormDataPart("file", file.getName(), RequestBody.create(type, data));
 		}
-		RequestBody body = builder.build();
 		Request request = new Request.Builder()
 			.url(url)
-			.header("Authorization", "Bearer " + config.key().trim())
-			.post(body)
+			.header("Authorization", Signer.header(config.key().trim(), System.currentTimeMillis() / 1000, contents))
+			.post(builder.build())
 			.build();
 		panel.status("Uploading...", true);
 		http.newCall(request).enqueue(new Callback()
@@ -296,7 +315,7 @@ public class DiscordAvatarPlugin extends Plugin
 			{
 				try (response)
 				{
-					panel.status(response.isSuccessful() ? "Sent!" : "Bot returned " + response.code(), false);
+					panel.status(response.isSuccessful() ? "Sent!" : problem(response.code()), false);
 				}
 			}
 		});

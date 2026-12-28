@@ -20,17 +20,24 @@ You need JDK 11 or newer, and a HotSpot67 bot that has the `/avatar` command.
 2. **Get your key:** run `/avatar`. Only you can see the reply. Running it again replaces the old key.
 3. **Start RuneLite with the plugin:** run `./gradlew run` in this folder (Windows: `gradlew.bat run`).
    A Jagex account needs extra setup for this: see "Using Jagex Accounts" on the RuneLite wiki.
-4. **Open the Discord Avatar panel** (blue circle in the sidebar), then paste your key.
-   Keep the URL `http://localhost:8080/upload` if the bot runs on the same computer.
+4. **Open the Discord Avatar panel** (blue circle in the sidebar), then paste the code from `/avatar`
+   into the key box. If the code holds an address, the URL box fills itself in when you press the button.
 5. **Stand still** and press **Send to Discord**.
 
 Treat your key like a password. Anyone who has it can post pictures as you.
 
 ### If the bot runs on another computer
 
-The bot only accepts uploads from its own computer. Its owner has to put an HTTPS tunnel or reverse proxy in
-front of it and share that address, for example `https://your-host/upload`. The plugin refuses to upload over
-plain `http` to anything except this computer.
+The bot's host has to open uploads once:
+
+1. Add `HS67_AVATAR_ADDRESS=http://your-public-address:8080` to the bot's `.env`.
+2. Forward TCP port 8080 on the router to the bot's computer, and allow it in the firewall.
+3. Restart the bot. Everyone then runs `/avatar` again and pastes the new code.
+
+An `https` address from a tunnel or reverse proxy works too, and then no port has to be forwarded.
+
+The plugin never sends your key. It signs each upload with it, and the bot checks the signature. Over plain `http`
+your pictures and IP address can be seen on the way.
 
 ## Settings
 
@@ -45,17 +52,16 @@ plain `http` to anything except this computer.
 | The panel says | What to do |
 |---|---|
 | Timed out. Stand still and try again | Stop moving, fighting or skilling, then press the button again. |
-| Images saved... To upload, set your key | The key is empty, or the URL is not `https` or this computer. |
+| Images saved... To upload, paste your code | The key is empty or the URL is not valid. |
 | Upload failed | The bot is not running, avatar uploads are off, or the URL is wrong. |
-| Bot returned 401 | The key is wrong or was replaced. Run `/avatar` again. |
-| Bot returned 403 | You are not in the bot's Discord server. |
-| Bot returned 429 | Wait 30 seconds between uploads. |
+| Key not accepted | The key is wrong or was replaced, or the bot is an older version. Run `/avatar` again. |
+| Your computer's clock is wrong | It is off by more than five minutes. Turn on automatic time. |
 | Bot returned 502 or 503 | The bot is still starting, or it cannot post in the channel. |
 
 ## Development
 
 - `./gradlew test` runs the tests.
-- `ModelRenderer` draws the character, `GifWriter` picks the GIF colours and writes the file, and
-  `DiscordAvatarPlugin` captures one idle animation loop and uploads the images.
+- `ModelRenderer` draws the character, `GifWriter` picks the GIF colours and writes the file, `Signer`
+  signs uploads, and `DiscordAvatarPlugin` captures one idle animation loop and uploads the images.
 - `bot/bot.py` is the original small standalone bot. HotSpot67 replaces it, so you do not need it. It uses `/link`
   instead of `/avatar`.

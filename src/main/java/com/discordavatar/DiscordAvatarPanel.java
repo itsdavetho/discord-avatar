@@ -21,11 +21,18 @@ class DiscordAvatarPanel extends PluginPanel
 		JPasswordField key = new JPasswordField(config.key());
 		add(new JLabel("Bot URL"));
 		add(url);
-		add(new JLabel("Personal key (from /avatar in Discord)"));
+		add(new JLabel("Key or code (from /avatar in Discord)"));
 		add(key);
 		add(new JLabel("<html>Sends your images and IP to this URL</html>"));
 		button.addActionListener(e ->
 		{
+			// A code from /avatar can hold the address too
+			String[] code = Signer.split(new String(key.getPassword()));
+			if (code[0] != null)
+			{
+				url.setText(code[0]);
+				key.setText(code[1]);
+			}
 			// Save what's in the boxes, then capture
 			configManager.setConfiguration("discordavatar", "url", url.getText().trim());
 			configManager.setConfiguration("discordavatar", "key", new String(key.getPassword()).trim());

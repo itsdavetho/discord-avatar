@@ -15,7 +15,7 @@ public interface DiscordAvatarConfig extends Config
 		return "http://localhost:8080/upload";
 	}
 
-	@ConfigItem(keyName = "key", name = "Personal key", description = "From /avatar in Discord", secret = true, position = 1, hidden = true)
+	@ConfigItem(keyName = "key", name = "Personal key", description = "Key from /avatar in Discord. Never sent, only used to sign uploads", secret = true, position = 1, hidden = true)
 	default String key()
 	{
 		return "";
