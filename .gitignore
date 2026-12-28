@@ -1,0 +1,12 @@
+keys.json
+.venv/
+.env
+build/
+.gradle/
+bin/
+out/
+.idea/
+*.iml
+.vscode/
+__pycache__/
+*.log

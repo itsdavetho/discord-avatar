@@ -1,0 +1,47 @@
+package com.discordavatar;
+
+import java.awt.GridLayout;
+import javax.swing.JButton;
+import javax.swing.JLabel;
+import javax.swing.JPasswordField;
+import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
+import net.runelite.client.config.ConfigManager;
+import net.runelite.client.ui.PluginPanel;
+
+class DiscordAvatarPanel extends PluginPanel
+{
+	private final JButton button = new JButton("Send to Discord");
+	private final JLabel status = new JLabel("Ready");
+
+	DiscordAvatarPanel(DiscordAvatarConfig config, ConfigManager configManager, Runnable onClick)
+	{
+		setLayout(new GridLayout(0, 1, 0, 6));
+		JTextField url = new JTextField(config.url());
+		JPasswordField key = new JPasswordField(config.key());
+		add(new JLabel("Bot URL"));
+		add(url);
+		add(new JLabel("Personal key (from /avatar in Discord)"));
+		add(key);
+		add(new JLabel("<html>Sends your images and IP to this URL</html>"));
+		button.addActionListener(e ->
+		{
+			// Save what's in the boxes, then capture
+			configManager.setConfiguration("discordavatar", "url", url.getText().trim());
+			configManager.setConfiguration("discordavatar", "key", new String(key.getPassword()).trim());
+			onClick.run();
+		});
+		add(button);
+		add(status);
+	}
+
+	void status(String text, boolean busy)
+	{
+		SwingUtilities.invokeLater(() ->
+		{
+			status.setText("<html>" + text + "</html>");
+			status.setToolTipText(text);
+			button.setEnabled(!busy);
+		});
+	}
+}
