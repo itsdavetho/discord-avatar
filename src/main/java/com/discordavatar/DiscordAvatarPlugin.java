@@ -407,6 +407,10 @@ public class DiscordAvatarPlugin extends Plugin
 				return "The bot has 20 backgrounds. Delete one first";
 			case 412:
 				return "Your computer's clock is wrong. Turn on automatic time";
+			case 423:
+				return "An administrator turned off uploads for you";
+			case 428:
+				return "New members cannot upload yet. Ask an administrator to choose a review channel";
 			case 429:
 				return "Wait 30 seconds, then try again";
 			default:
@@ -467,7 +471,7 @@ public class DiscordAvatarPlugin extends Plugin
 			{
 				try (response)
 				{
-					panel.status(response.isSuccessful() ? "Sent!" : problem(response.code(), background), false);
+					panel.status(response.code() == 202 ? "Sent! Staff will check it before it is posted" : response.isSuccessful() ? "Sent!" : problem(response.code(), background), false);
 				}
 			}
 		});
