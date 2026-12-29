@@ -154,15 +154,15 @@ public class BackgroundTest
 	public void cropBoxKeepsItsShapeAndStaysInside()
 	{
 		CropBox crop = new CropBox(1280, 720);
-		assertEquals(new Rectangle(64, 0, 1152, 720), crop.box());
-		crop.move(-500, 300);
-		assertEquals(new Rectangle(0, 0, 1152, 720), crop.box());
-		crop.move(10, 0);
-		assertEquals(10, crop.box().x);
+		assertEquals(new Rectangle(0, 93, 1280, 533), crop.box());
+		crop.move(-500, -300);
+		assertEquals(new Rectangle(0, 0, 1280, 533), crop.box());
+		crop.move(0, 10);
+		assertEquals(10, crop.box().y);
 		crop.size(50);
 		crop.move(9999, 9999);
 		Rectangle b = crop.box();
-		assertEquals(new Rectangle(704, 360, 576, 360), b);
+		assertEquals(new Rectangle(640, 453, 640, 266), b);
 		crop.size(5);
 		assertEquals(CropBox.SMALLEST, crop.size());
 		assertTrue(new Rectangle(0, 0, 1280, 720).contains(crop.box()));
@@ -178,7 +178,7 @@ public class BackgroundTest
 			assertEquals(people, spots.size());
 			for (Rectangle a : spots)
 			{
-				assertTrue(new Rectangle(0, 0, Background.WIDTH, Background.HEIGHT - 38).contains(a));
+				assertTrue(new Rectangle(0, 0, Background.WIDTH, Background.HEIGHT - PhotoLayout.NAMES - PhotoLayout.BORDER).contains(a));
 				for (Rectangle b : spots)
 				{
 					assertTrue(a == b || !a.intersects(b));
@@ -191,7 +191,7 @@ public class BackgroundTest
 	public void placesMatchTheBot()
 	{
 		// The same numbers are in HotSpot67's test_clan_photo.py: middle, feet, height
-		int[][] expected = {{2, 0, 360, 554, 230}, {2, 1, 600, 554, 230}, {9, 0, 300, 351, 165}, {9, 8, 720, 554, 165}, {32, 0, 60, 140, 100}};
+		int[][] expected = {{2, 0, 365, 346, 230}, {2, 1, 595, 346, 230}, {9, 0, 308, 182, 130}, {9, 8, 710, 346, 130}, {32, 0, 104, 130, 74}};
 		for (int[] e : expected)
 		{
 			Rectangle r = PhotoLayout.spots(e[0]).get(e[1]);
@@ -215,15 +215,15 @@ public class BackgroundTest
 		List<BufferedImage> people = Townsfolk.draw(Arrays.asList(f));
 		assertEquals(1, people.size());
 		assertTrue(people.get(0).getHeight() > 200 && people.get(0).getWidth() < 80);
-		BufferedImage empty = canvas(960, 600, new Rectangle());
+		BufferedImage empty = canvas(960, 400, new Rectangle());
 		BackgroundPreview preview = new BackgroundPreview(Arrays.asList(empty), people);
-		preview.setSize(960, 600);
+		preview.setSize(960, 400);
 		preview.cropping = false;
 		preview.people = 2;
-		BufferedImage shown = new BufferedImage(960, 600, BufferedImage.TYPE_INT_RGB);
+		BufferedImage shown = new BufferedImage(960, 400, BufferedImage.TYPE_INT_RGB);
 		preview.paint(shown.getGraphics());
-		assertTrue(shown.getRGB(360, 500) != Color.RED.getRGB());
-		assertEquals(Color.RED.getRGB(), shown.getRGB(480, 500));
+		assertTrue(shown.getRGB(365, 300) != Color.RED.getRGB());
+		assertEquals(Color.RED.getRGB(), shown.getRGB(480, 300));
 		assertTrue(Townsfolk.load((net.runelite.api.Client) Proxy.newProxyInstance(net.runelite.api.Client.class.getClassLoader(),
 			new Class<?>[]{net.runelite.api.Client.class}, (p, m, args) -> null), m -> f).isEmpty());
 	}

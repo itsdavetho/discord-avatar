@@ -8,20 +8,21 @@ import java.util.List;
 class PhotoLayout
 {
 	static final int MOST = 32;
-	private static final int ROW = 8, NAMES = 38, BOTTOM = 8;
-	private static final int[] TALL = {0, 230, 165, 130, 100}; // by number of rows, so the back row stays near the ground
+	static final int NAMES = 34, BOTTOM = 20, SIDE = 20, BORDER = 12;
+	// Most people in a row and their height, by number of rows
+	private static final int[] ROW = {0, 8, 8, 11}, TALL = {0, 230, 130, 74};
 
 	/** One rectangle per person in a Background.WIDTH x HEIGHT picture, back row first. Names go below each one. */
 	static List<Rectangle> spots(int people)
 	{
-		int rows = (people + ROW - 1) / ROW;
+		int rows = people <= ROW[1] ? 1 : people <= 2 * ROW[2] ? 2 : 3;
 		List<Rectangle> spots = new ArrayList<>();
 		for (int row = rows - 1; row >= 0; row--) // 0 is the front row
 		{
 			int count = people / rows + (row < people % rows ? 1 : 0);
 			int tall = TALL[rows];
 			int feet = Background.HEIGHT - BOTTOM - NAMES - row * (tall + NAMES);
-			double slot = Background.WIDTH / (double) (rows == 1 ? Math.max(count, 4) : ROW);
+			double slot = (Background.WIDTH - 2 * SIDE) / (double) (rows == 1 ? Math.max(count, 4) : ROW[rows]);
 			double left = (Background.WIDTH - slot * count) / 2;
 			int wide = tall * 2 / 5;
 			for (int n = 0; n < count; n++)

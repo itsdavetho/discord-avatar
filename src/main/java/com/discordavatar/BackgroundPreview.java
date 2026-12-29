@@ -141,13 +141,14 @@ class BackgroundPreview extends JComponent
 
 	private void dummies(Graphics2D graphics, Rectangle photo)
 	{
-		if (people == 0)
-		{
-			return;
-		}
 		Graphics2D g = (Graphics2D) graphics.create();
 		g.translate(photo.x, photo.y);
 		g.scale(photo.width / (double) Background.WIDTH, photo.height / (double) Background.HEIGHT);
+		// The bot draws a nicer border of the same width
+		g.setColor(new Color(62, 45, 26));
+		g.setStroke(new BasicStroke(PhotoLayout.BORDER));
+		g.drawRect(PhotoLayout.BORDER / 2, PhotoLayout.BORDER / 2, Background.WIDTH - PhotoLayout.BORDER, Background.HEIGHT - PhotoLayout.BORDER);
+		int small = people > 16 ? 3 : 0;
 		g.setStroke(new BasicStroke(2));
 		int person = 0;
 		for (Rectangle r : PhotoLayout.spots(people))
@@ -160,8 +161,8 @@ class BackgroundPreview extends JComponent
 				g.setColor(new Color(0, 0, 0, 90));
 				g.fillOval((int) r.getCenterX() - w / 2, (int) r.getMaxY() - 7, w, 13);
 				g.drawImage(look, (int) r.getCenterX() - w / 2, (int) r.getMaxY() - h, w, h, null);
-				label(g, "Player " + person, r.getCenterX(), r.getMaxY() + 20, 15, Color.WHITE);
-				label(g, "[Level 3]", r.getCenterX(), r.getMaxY() + 36, 13, new Color(255, 214, 120));
+				label(g, "Player " + person, r.getCenterX(), r.getMaxY() + 18, 15 - small, Color.WHITE);
+				label(g, "[Level 3]", r.getCenterX(), r.getMaxY() + 32, 13 - small, new Color(255, 214, 120));
 				continue;
 			}
 			g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.6f));
@@ -177,7 +178,7 @@ class BackgroundPreview extends JComponent
 			g.setColor(new Color(10, 30, 60));
 			g.draw(body);
 			g.fill(part(middle - 35, r.getMaxY() + 5, 70, 12)); // name
-			g.fill(part(middle - 25, r.getMaxY() + 21, 50, 10)); // rank
+			g.fill(part(middle - 25, r.getMaxY() + 20, 50, 10)); // rank
 		}
 		g.dispose();
 	}

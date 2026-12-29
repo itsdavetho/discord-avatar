@@ -23,8 +23,8 @@ class Background
 		RUNNING, DONE, CAMERA_MOVED, TIMED_OUT
 	}
 
-	static final int WIDTH = 960, HEIGHT = 600; // of the clan photo, in PhotoLayout's units
-	static final int SAVED_WIDTH = 1280, SAVED_HEIGHT = 800;
+	static final int WIDTH = 960, HEIGHT = 400; // of the clan photo, in PhotoLayout's units
+	static final int SAVED_WIDTH = 1440, SAVED_HEIGHT = 600;
 	private static final int LARGEST = 1600;
 	private static final double GLITCH = 8;
 	static final int FRAMES = 30, FRAME_MS = 100;
