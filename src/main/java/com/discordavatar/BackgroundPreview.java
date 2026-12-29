@@ -7,6 +7,7 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.GridLayout;
@@ -40,15 +41,18 @@ class BackgroundPreview extends JComponent
 	private static final int LONGEST = 840;
 
 	private final List<BufferedImage> frames;
+	private final List<BufferedImage> townsfolk;
 	private final CropBox crop;
 	private final int width, height; // of the captured pictures
 	private int step;
 	boolean cropping = true;
 	int people = 8;
 
-	BackgroundPreview(List<BufferedImage> frames)
+	/** townsfolk stand in for the members. Plain figures are drawn when there are none. */
+	BackgroundPreview(List<BufferedImage> frames, List<BufferedImage> townsfolk)
 	{
 		this.frames = frames;
+		this.townsfolk = townsfolk;
 		width = frames.get(0).getWidth();
 		height = frames.get(0).getHeight();
 		crop = new CropBox(width, height);
@@ -144,10 +148,23 @@ class BackgroundPreview extends JComponent
 		Graphics2D g = (Graphics2D) graphics.create();
 		g.translate(photo.x, photo.y);
 		g.scale(photo.width / (double) Background.WIDTH, photo.height / (double) Background.HEIGHT);
-		g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.6f));
 		g.setStroke(new BasicStroke(2));
+		int person = 0;
 		for (Rectangle r : PhotoLayout.spots(people))
 		{
+			if (!townsfolk.isEmpty())
+			{
+				BufferedImage look = townsfolk.get(person++ % townsfolk.size());
+				double scale = Math.min(r.height / (double) look.getHeight(), 115.0 / look.getWidth());
+				int w = (int) (look.getWidth() * scale), h = (int) (look.getHeight() * scale);
+				g.setColor(new Color(0, 0, 0, 90));
+				g.fillOval((int) r.getCenterX() - w / 2, (int) r.getMaxY() - 7, w, 13);
+				g.drawImage(look, (int) r.getCenterX() - w / 2, (int) r.getMaxY() - h, w, h, null);
+				label(g, "Player " + person, r.getCenterX(), r.getMaxY() + 20, 15, Color.WHITE);
+				label(g, "[Level 3]", r.getCenterX(), r.getMaxY() + 36, 13, new Color(255, 214, 120));
+				continue;
+			}
+			g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.6f));
 			double head = r.height * 0.17, middle = r.getCenterX();
 			Area body = new Area(new Ellipse2D.Double(middle - head / 2, r.y, head, head));
 			body.add(part(middle - r.width * 0.28, r.y + r.height * 0.18, r.width * 0.56, r.height * 0.4));
@@ -165,16 +182,27 @@ class BackgroundPreview extends JComponent
 		g.dispose();
 	}
 
+	private static void label(Graphics2D g, String text, double middle, double y, int size, Color color)
+	{
+		g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, size));
+		float x = (float) (middle - g.getFontMetrics().stringWidth(text) / 2.0);
+		g.setColor(Color.BLACK);
+		g.drawString(text, x + 1, (float) y + 1);
+		g.setColor(color);
+		g.drawString(text, x, (float) y);
+	}
+
 	private static Area part(double x, double y, double w, double h)
 	{
 		return new Area(new RoundRectangle2D.Double(x, y, w, h, 10, 10));
 	}
 
-	/** save gets the chosen part of the captured pictures. */
-	static void show(Component parent, List<BufferedImage> frames, Consumer<Rectangle> save, Runnable retake)
+	/** save and send get the chosen part of the captured pictures. */
+	static void show(Component parent, List<BufferedImage> frames, List<BufferedImage> townsfolk,
+		Consumer<Rectangle> save, Consumer<Rectangle> send, Runnable retake)
 	{
 		JDialog window = new JDialog(SwingUtilities.getWindowAncestor(parent), "Background preview");
-		BackgroundPreview picture = new BackgroundPreview(frames);
+		BackgroundPreview picture = new BackgroundPreview(frames, townsfolk);
 		Timer timer = new Timer(Background.FRAME_MS, e -> picture.next());
 
 		JSlider size = new JSlider(CropBox.SMALLEST, 100, 100);
@@ -214,7 +242,8 @@ class BackgroundPreview extends JComponent
 		options.add(people);
 		JPanel buttons = new JPanel(new FlowLayout());
 		buttons.add(new JLabel("Check for names, chat or overlays that should not be there."));
-		buttons.add(button("Save", window, () -> save.accept(picture.crop.box())));
+		buttons.add(button("Send to bot", window, () -> send.accept(picture.crop.box())));
+		buttons.add(button("Only save", window, () -> save.accept(picture.crop.box())));
 		buttons.add(button("Retake", window, retake));
 		buttons.add(button("Cancel", window, () -> { }));
 		JPanel below = new JPanel(new GridLayout(2, 1));

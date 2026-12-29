@@ -188,6 +188,47 @@ public class BackgroundTest
 	}
 
 	@Test
+	public void placesMatchTheBot()
+	{
+		// The same numbers are in HotSpot67's test_clan_photo.py: middle, feet, height
+		int[][] expected = {{2, 0, 360, 554, 230}, {2, 1, 600, 554, 230}, {9, 0, 300, 351, 165}, {9, 8, 720, 554, 165}, {32, 0, 60, 140, 100}};
+		for (int[] e : expected)
+		{
+			Rectangle r = PhotoLayout.spots(e[0]).get(e[1]);
+			assertEquals(e[2], r.getCenterX(), 1);
+			assertEquals(e[3], (int) r.getMaxY());
+			assertEquals(e[4], r.height);
+		}
+	}
+
+	@Test
+	public void townsfolkAreCutToSizeAndReplaceTheFigures()
+	{
+		Frame f = new Frame();
+		f.x = new float[]{-20, 20, 0};
+		f.y = new float[]{0, 0, -190};
+		f.z = new float[]{0, 0, 0};
+		f.a = new int[]{0};
+		f.b = new int[]{1};
+		f.c = new int[]{2};
+		f.color1 = f.color2 = f.color3 = new int[]{960 << 6 | 60};
+		List<BufferedImage> people = Townsfolk.draw(Arrays.asList(f));
+		assertEquals(1, people.size());
+		assertTrue(people.get(0).getHeight() > 200 && people.get(0).getWidth() < 80);
+		BufferedImage empty = canvas(960, 600, new Rectangle());
+		BackgroundPreview preview = new BackgroundPreview(Arrays.asList(empty), people);
+		preview.setSize(960, 600);
+		preview.cropping = false;
+		preview.people = 2;
+		BufferedImage shown = new BufferedImage(960, 600, BufferedImage.TYPE_INT_RGB);
+		preview.paint(shown.getGraphics());
+		assertTrue(shown.getRGB(360, 500) != Color.RED.getRGB());
+		assertEquals(Color.RED.getRGB(), shown.getRGB(480, 500));
+		assertTrue(Townsfolk.load((net.runelite.api.Client) Proxy.newProxyInstance(net.runelite.api.Client.class.getClassLoader(),
+			new Class<?>[]{net.runelite.api.Client.class}, (p, m, args) -> null), m -> f).isEmpty());
+	}
+
+	@Test
 	public void previewShowsTheBoxAndTheFinishedPhoto() throws Exception
 	{
 		BufferedImage view = canvas(1280, 720, new Rectangle(64, 0, 1152, 720));
@@ -196,7 +237,7 @@ public class BackgroundTest
 		{
 			view = ImageIO.read(sample);
 		}
-		BackgroundPreview preview = new BackgroundPreview(Arrays.asList(view));
+		BackgroundPreview preview = new BackgroundPreview(Arrays.asList(view), new ArrayList<>());
 		preview.setSize(preview.getPreferredSize());
 		for (boolean cropping : new boolean[]{true, false})
 		{

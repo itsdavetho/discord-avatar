@@ -200,19 +200,36 @@ public class DiscordAvatarPlugin extends Plugin
 		else
 		{
 			List<BufferedImage> frames = Background.repair(current.frames());
+			List<Frame> models = Townsfolk.load(client, this::copy);
 			panel.status("Check the preview", false);
-			SwingUtilities.invokeLater(() -> BackgroundPreview.show(panel, frames,
-				box -> executor.execute(() -> saveBackground(frames, box)), () -> clientThread.invoke(this::startBackground)));
+			executor.execute(() ->
+			{
+				List<BufferedImage> townsfolk = Townsfolk.draw(models);
+				SwingUtilities.invokeLater(() -> BackgroundPreview.show(panel, frames, townsfolk,
+					box -> executor.execute(() -> saveBackground(frames, box, false)),
+					box -> executor.execute(() -> saveBackground(frames, box, true)),
+					() -> clientThread.invoke(this::startBackground)));
+			});
 		}
 	}
 
-	private void saveBackground(List<BufferedImage> frames, Rectangle box)
+	private void saveBackground(List<BufferedImage> frames, Rectangle box, boolean send)
 	{
 		String name = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss"));
 		try
 		{
-			Background.save(frames.stream().map(f -> Background.cut(f, box)).collect(Collectors.toList()), new File(RuneLite.RUNELITE_DIR, "discord-avatar/backgrounds/" + name));
-			panel.status("Background saved as " + name, false);
+			File folder = new File(RuneLite.RUNELITE_DIR, "discord-avatar/backgrounds/" + name);
+			Background.save(frames.stream().map(f -> Background.cut(f, box)).collect(Collectors.toList()), folder);
+			if (send)
+			{
+				File[] pictures = folder.listFiles();
+				java.util.Arrays.sort(pictures);
+				upload(true, pictures);
+			}
+			else
+			{
+				panel.status("Background saved as " + name, false);
+			}
 		}
 		catch (IOException e)
 		{
@@ -338,7 +355,7 @@ public class DiscordAvatarPlugin extends Plugin
 				if (!standing)
 				{
 					// The head moves out of a close-up during emotes, so only the full body is sent
-					upload(full);
+					upload(false, full);
 					return;
 				}
 
@@ -351,7 +368,7 @@ public class DiscordAvatarPlugin extends Plugin
 				File png = new File(dir, "head.png");
 				ImageIO.write(heads.get(0), "png", png);
 
-				upload(full, head, png);
+				upload(false, full, head, png);
 			}
 			catch (IOException | RuntimeException e)
 			{
@@ -360,14 +377,18 @@ public class DiscordAvatarPlugin extends Plugin
 		});
 	}
 
-	private static String problem(int code)
+	private static String problem(int code, boolean background)
 	{
 		switch (code)
 		{
 			case 401:
 				return "Key not accepted. Run /avatar again and paste the new code";
 			case 403:
-				return "You are not in the bot's Discord server";
+				return background ? "Only administrators can send backgrounds" : "You are not in the bot's Discord server";
+			case 404:
+				return "The bot is too old for backgrounds. Update it first";
+			case 409:
+				return "The bot has 20 backgrounds. Delete one first";
 			case 412:
 				return "Your computer's clock is wrong. Turn on automatic time";
 			case 429:
@@ -390,7 +411,7 @@ public class DiscordAvatarPlugin extends Plugin
 		return loop.get(loop.size() - 1);
 	}
 
-	private void upload(File... files) throws IOException
+	private void upload(boolean background, File... files) throws IOException
 	{
 		HttpUrl url = HttpUrl.parse(config.url());
 		if (url == null || config.key().isEmpty())
@@ -398,13 +419,17 @@ public class DiscordAvatarPlugin extends Plugin
 			panel.status("Images saved in .runelite/discord-avatar. To upload, paste your code from /avatar", false);
 			return;
 		}
+		if (background)
+		{
+			url = url.newBuilder().setPathSegment(url.pathSize() - 1, "background").build();
+		}
 		MultipartBody.Builder builder = new MultipartBody.Builder().setType(MultipartBody.FORM);
 		List<byte[]> contents = new ArrayList<>();
 		for (File file : files)
 		{
 			byte[] data = Files.readAllBytes(file.toPath());
 			contents.add(data);
-			MediaType type = MediaType.parse(file.getName().endsWith(".png") ? "image/png" : "image/gif");
+			MediaType type = MediaType.parse(file.getName().endsWith(".png") ? "image/png" : file.getName().endsWith(".jpg") ? "image/jpeg" : "image/gif");
 			builder.addFormDataPart("file", file.getName(), RequestBody.create(type, data));
 		}
 		Request request = new Request.Builder()
@@ -426,7 +451,7 @@ public class DiscordAvatarPlugin extends Plugin
 			{
 				try (response)
 				{
-					panel.status(response.isSuccessful() ? "Sent!" : problem(response.code()), false);
+					panel.status(response.isSuccessful() ? "Sent!" : problem(response.code(), background), false);
 				}
 			}
 		});
