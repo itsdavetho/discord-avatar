@@ -52,17 +52,22 @@ and come back when it is done. If you keep the interface or players, their chat 
 1. Use resizable mode, stand somewhere nice and point the camera low and level.
 2. Press the button and leave the camera alone until the preview opens.
 3. In the preview, drag the **crop box** to choose what goes behind the photo, and change its size with the slider or
-   mouse wheel. The Men and Women show where members will stand. Untick **Crop box** to see the finished photo.
-4. Check that nothing is showing that should not be, then press **Send to bot**, **Only save** or
+   mouse wheel. Untick **Crop box** to see the finished photo.
+4. The Men and Women show where members will stand. Drag one to move them. Click one, then drag the square to resize
+   or the dot to tilt, or use the mouse wheel (with Shift to tilt). Player 1 is the highest rank. If you move nobody,
+   the bot arranges everyone itself. If more members join than you placed, it puts them in the free spots.
+5. Check that nothing is showing that should not be, then press **Send to bot**, **Only save** or
    **Retake**. Only administrators of the Discord server can send one.
 
 Backgrounds are also saved in `.runelite/discord-avatar/backgrounds/`.
+
+**Turn slowly** and the angle slider below the animation are in the panel. Without turning, the picture stays at that
+angle. Try 195 if the character faces away.
 
 ## Settings
 
 | Setting | What it does |
 |---|---|
-| View angle | Turns the character. Try 195 if it faces away. |
 | Sway degrees | How far the full body turns each way. 0 keeps it still. |
 | Head framing | Lower zooms in closer on the head. |
 

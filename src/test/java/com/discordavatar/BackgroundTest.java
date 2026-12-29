@@ -2,12 +2,14 @@ package com.discordavatar;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
+import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.lang.reflect.Proxy;
@@ -219,13 +221,81 @@ public class BackgroundTest
 		BackgroundPreview preview = new BackgroundPreview(Arrays.asList(empty), people);
 		preview.setSize(960, 400);
 		preview.cropping = false;
-		preview.people = 2;
+		preview.people(2);
 		BufferedImage shown = new BufferedImage(960, 400, BufferedImage.TYPE_INT_RGB);
 		preview.paint(shown.getGraphics());
 		assertTrue(shown.getRGB(365, 300) != Color.RED.getRGB());
 		assertEquals(Color.RED.getRGB(), shown.getRGB(480, 300));
 		assertTrue(Townsfolk.load((net.runelite.api.Client) Proxy.newProxyInstance(net.runelite.api.Client.class.getClassLoader(),
 			new Class<?>[]{net.runelite.api.Client.class}, (p, m, args) -> null), m -> f).isEmpty());
+	}
+
+	@Test
+	public void automaticPlacesGoByRank()
+	{
+		for (int people = 1; people <= PhotoLayout.MOST; people++)
+		{
+			List<Place> places = PhotoLayout.automatic(people);
+			assertEquals(people, places.stream().map(p -> p.x + " " + p.feet).distinct().count());
+			assertEquals(346, places.get(0).feet, 0);
+			assertTrue(places.get(people - 1).feet <= places.get(0).feet);
+		}
+		// The same numbers are in HotSpot67's test_clan_photo.py
+		assertEquals(595, PhotoLayout.automatic(2).get(0).x, 1);
+		assertEquals(365, PhotoLayout.automatic(2).get(1).x, 1);
+		List<Place> four = PhotoLayout.complete(Arrays.asList(new Place(200, 300, 100), new Place(700, 300, 100)), 4);
+		assertEquals(365, four.get(2).x, 1);
+		assertEquals(825, four.get(3).x, 1);
+		assertEquals(1, PhotoLayout.complete(four, 1).size());
+	}
+
+	private static void hold(BackgroundPreview p, int event, int x, int y)
+	{
+		p.dispatchEvent(new MouseEvent(p, event, 0, MouseEvent.BUTTON1_DOWN_MASK, x, y, 1, false, MouseEvent.BUTTON1));
+	}
+
+	private static void drag(BackgroundPreview p, int x, int y, int toX, int toY)
+	{
+		hold(p, MouseEvent.MOUSE_PRESSED, x, y);
+		hold(p, MouseEvent.MOUSE_DRAGGED, toX, toY);
+	}
+
+	@Test
+	public void peopleCanBeMovedResizedAndTilted()
+	{
+		BackgroundPreview p = new BackgroundPreview(Arrays.asList(canvas(960, 400, new Rectangle())), new ArrayList<>());
+		p.setSize(960, 400);
+		p.cropping = false;
+		p.people(2);
+		drag(p, 480, 100, 500, 100); // nobody there
+		assertNull(p.arrangement());
+		drag(p, 595, 200, 495, 180); // Player 1
+		assertEquals("{\"people\": [[495.0, 326.0, 230.0, 0.0], [365.0, 346.0, 230.0, 0.0]]}", p.arrangement());
+		drag(p, 495 + 46, 326, 495 + 46, 311); // the corner, 100 below the middle instead of 115
+		assertEquals(200, p.selected().size, 0.01);
+		assertEquals(211, p.selected().middle(), 0.01);
+		drag(p, 495, 211 - 100 - 16, 600, 211); // the dot, to the right
+		assertEquals(90, p.selected().turn, 0.01);
+		hold(p, MouseEvent.MOUSE_PRESSED, 420, 211); // lying down, so the box is wide now
+		assertEquals(90, p.selected().turn, 0.01);
+		p.wheel(1, false);
+		assertEquals(190, p.selected().size, 0.01);
+		p.wheel(-18, true);
+		assertEquals(0, p.selected().turn, 0);
+		drag(p, 495, 250, 9999, 9999);
+		assertEquals(960, p.selected().x, 0);
+		assertEquals(480, p.selected().feet, 0);
+		p.people(3);
+		assertTrue(p.arrangement().startsWith("{\"people\": [[960.0, 480.0, 190.0, 0.0], [365.0"));
+		p.reset();
+		assertNull(p.arrangement());
+		// With the crop box on, an empty place still moves the box
+		BackgroundPreview crop = new BackgroundPreview(Arrays.asList(canvas(1280, 720, new Rectangle())), new ArrayList<>());
+		crop.setSize(1280, 720);
+		crop.people(0);
+		drag(crop, 600, 300, 600, 250);
+		assertEquals(43, crop.crop().box().y);
+		assertNull(crop.arrangement());
 	}
 
 	@Test
@@ -244,10 +314,10 @@ public class BackgroundTest
 			preview.cropping = cropping;
 			preview.crop().size(cropping ? 70 : 100);
 			BufferedImage shown = new BufferedImage(preview.getWidth(), preview.getHeight(), BufferedImage.TYPE_INT_RGB);
-			preview.people = 0;
+			preview.people(0);
 			preview.paint(shown.getGraphics());
 			int before = shown.getRGB(shown.getWidth() / 2 - 40, shown.getHeight() * 3 / 4);
-			preview.people = cropping ? 8 : 16;
+			preview.people(cropping ? 8 : 16);
 			preview.paint(shown.getGraphics());
 			assertTrue(before != 0);
 			if (sample.isFile())

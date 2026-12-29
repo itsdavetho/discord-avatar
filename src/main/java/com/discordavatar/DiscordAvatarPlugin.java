@@ -214,24 +214,28 @@ public class DiscordAvatarPlugin extends Plugin
 			{
 				List<BufferedImage> townsfolk = Townsfolk.draw(models);
 				SwingUtilities.invokeLater(() -> BackgroundPreview.show(panel, frames, townsfolk,
-					box -> executor.execute(() -> saveBackground(frames, box, false)),
-					box ->
+					(box, layout) -> executor.execute(() -> saveBackground(frames, box, layout, false)),
+					(box, layout) ->
 					{
 						panel.saveBoxes(); // the key may have been changed while the preview was open
-						executor.execute(() -> saveBackground(frames, box, true));
+						executor.execute(() -> saveBackground(frames, box, layout, true));
 					},
 					() -> clientThread.invoke(this::startBackground)));
 			});
 		}
 	}
 
-	private void saveBackground(List<BufferedImage> frames, Rectangle box, boolean send)
+	private void saveBackground(List<BufferedImage> frames, Rectangle box, String layout, boolean send)
 	{
 		String name = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss"));
 		try
 		{
 			File folder = new File(RuneLite.RUNELITE_DIR, "discord-avatar/backgrounds/" + name);
 			Background.save(frames.stream().map(f -> Background.cut(f, box)).collect(Collectors.toList()), folder);
+			if (layout != null)
+			{
+				Files.write(new File(folder, "layout.json").toPath(), layout.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+			}
 			if (send)
 			{
 				File[] pictures = folder.listFiles();
@@ -338,7 +342,7 @@ public class DiscordAvatarPlugin extends Plugin
 		recorder = null;
 		boolean standing = pose == Pose.IDLE;
 		int angle = config.angle();
-		int sway = config.sway();
+		int sway = config.turning() ? config.sway() : 0;
 		int headSize = config.headSize();
 		panel.status("Rendering...", true);
 		executor.execute(() ->
@@ -441,7 +445,7 @@ public class DiscordAvatarPlugin extends Plugin
 		{
 			byte[] data = Files.readAllBytes(file.toPath());
 			contents.add(data);
-			MediaType type = MediaType.parse(file.getName().endsWith(".png") ? "image/png" : file.getName().endsWith(".jpg") ? "image/jpeg" : "image/gif");
+			MediaType type = MediaType.parse(file.getName().endsWith(".png") ? "image/png" : file.getName().endsWith(".jpg") ? "image/jpeg" : file.getName().endsWith(".json") ? "application/json" : "image/gif");
 			builder.addFormDataPart("file", file.getName(), RequestBody.create(type, data));
 		}
 		Request request = new Request.Builder()

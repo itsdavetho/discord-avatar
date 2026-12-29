@@ -7,6 +7,7 @@ import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPasswordField;
+import javax.swing.JSlider;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import net.runelite.client.ui.PluginPanel;
@@ -31,6 +32,28 @@ class DiscordAvatarPanel extends PluginPanel
 		pose.setSelectedItem(config.pose());
 		add(new JLabel("Animation"));
 		add(pose);
+		JCheckBox turning = new JCheckBox("Turn slowly from side to side", config.turning());
+		JSlider angle = new JSlider(0, 359, Math.max(0, Math.min(359, config.angle())));
+		angle.setToolTipText("180 shows the other side");
+		JLabel angleText = new JLabel();
+		Runnable describe = () -> angleText.setText((turning.isSelected() ? "Middle of the turn: " : "Fixed angle: ") + angle.getValue() + "°");
+		describe.run();
+		turning.addActionListener(e ->
+		{
+			settings.accept("turning", turning.isSelected());
+			describe.run();
+		});
+		angle.addChangeListener(e ->
+		{
+			describe.run();
+			if (!angle.getValueIsAdjusting())
+			{
+				settings.accept("angle", angle.getValue());
+			}
+		});
+		add(turning);
+		add(angleText);
+		add(angle);
 		add(new JLabel("<html>Sends your images and IP to this URL</html>"));
 		saveBoxes = () ->
 		{

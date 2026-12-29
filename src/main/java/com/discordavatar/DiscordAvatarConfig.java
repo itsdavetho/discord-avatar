@@ -70,10 +70,16 @@ public interface DiscordAvatarConfig extends Config
 	}
 
 	@Range(max = 359)
-	@ConfigItem(keyName = "angle", name = "View angle", description = "Turn the character (180 = other side)", position = 2)
+	@ConfigItem(keyName = "angle", name = "View angle", description = "Turn the character (180 = other side)", position = 2, hidden = true)
 	default int angle()
 	{
 		return 15;
+	}
+
+	@ConfigItem(keyName = "turning", name = "Turn slowly", description = "Turn the full body from side to side", position = 13, hidden = true)
+	default boolean turning()
+	{
+		return true;
 	}
 
 	@Range(max = 90)

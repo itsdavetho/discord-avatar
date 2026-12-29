@@ -32,4 +32,53 @@ class PhotoLayout
 		}
 		return spots;
 	}
+
+	/** The same places, highest rank first: in the front row from the middle outwards, then the row behind it. */
+	static List<Place> automatic(int people)
+	{
+		List<Rectangle> spots = spots(people);
+		int rows = people <= ROW[1] ? 1 : people <= 2 * ROW[2] ? 2 : 3;
+		List<Place> places = new ArrayList<>();
+		int end = spots.size();
+		for (int row = 0; row < rows; row++)
+		{
+			int count = people / rows + (row < people % rows ? 1 : 0), start = end - count;
+			for (int n = 0; n < count; n++)
+			{
+				// Of 5 people, from the left: 3 1 0 2 4
+				Rectangle r = spots.get(start + (n % 2 == 0 ? count / 2 + n / 2 : count / 2 - 1 - n / 2));
+				places.add(new Place(r.getCenterX(), r.getMaxY(), r.height));
+			}
+			end = start;
+		}
+		return places;
+	}
+
+	/** Keeps the chosen places. Extra people take the automatic places furthest from everyone, as in the bot. */
+	static List<Place> complete(List<Place> chosen, int people)
+	{
+		List<Place> places = new ArrayList<>(chosen.subList(0, Math.min(people, chosen.size())));
+		if (places.isEmpty())
+		{
+			return automatic(people);
+		}
+		List<Place> free = automatic(people);
+		while (places.size() < people)
+		{
+			Place best = null;
+			double furthest = -1;
+			for (Place f : free)
+			{
+				double nearest = places.stream().mapToDouble(p -> Math.hypot(p.x - f.x, p.feet - f.feet)).min().orElse(0);
+				if (nearest > furthest)
+				{
+					best = f;
+					furthest = nearest;
+				}
+			}
+			free.remove(best);
+			places.add(best);
+		}
+		return places;
+	}
 }
