@@ -14,7 +14,8 @@ enum Hide
 	PLAYERS("Other players", "hidePlayers"),
 	NPCS("NPCs and pets", "hideNpcs"),
 	ITEMS("Items on the ground", "hideItems"),
-	INTERFACE("Interface (chat, inventory, minimap)", "hideInterface");
+	INTERFACE("Interface (chat, inventory, minimap)", "hideInterface"),
+	OVERLAYS("Overlays from other plugins", "hideOverlays");
 
 	final String label, key;
 
@@ -36,8 +37,10 @@ enum Hide
 				return config.hideNpcs();
 			case ITEMS:
 				return config.hideItems();
-			default:
+			case INTERFACE:
 				return config.hideInterface();
+			default:
+				return config.hideOverlays();
 		}
 	}
 

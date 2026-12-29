@@ -31,9 +31,12 @@ import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
+import net.runelite.client.plugins.PluginManager;
 import net.runelite.client.ui.ClientToolbar;
 import net.runelite.client.ui.DrawManager;
 import net.runelite.client.ui.NavigationButton;
+import net.runelite.client.ui.overlay.Overlay;
+import net.runelite.client.ui.overlay.OverlayManager;
 import okhttp3.Call;
 import okhttp3.Callback;
 import okhttp3.HttpUrl;
@@ -55,6 +58,8 @@ public class DiscordAvatarPlugin extends Plugin
 	@Inject private OkHttpClient http;
 	@Inject private DrawManager drawManager;
 	@Inject private RenderCallbackManager renderCallbacks;
+	@Inject private OverlayManager overlayManager;
+	@Inject private PluginManager pluginManager;
 	@Inject private ScheduledExecutorService executor;
 
 	private DiscordAvatarPanel panel;
@@ -64,6 +69,13 @@ public class DiscordAvatarPlugin extends Plugin
 	private Pose pose = Pose.IDLE;
 
 	private final InterfaceHider hider = new InterfaceHider();
+	private final OverlayHider overlayHider = new OverlayHider(() ->
+	{
+		List<Overlay> all = new ArrayList<>();
+		overlayManager.anyMatch(o -> !all.add(o)); // the only public way to list them
+		return all;
+	}, o -> overlayManager.remove(o), o -> overlayManager.add(o),
+		o -> o.getPlugin() == null || pluginManager.isPluginActive(o.getPlugin()));
 	private Background background; // null when not capturing
 	private Set<Hide> hide = EnumSet.noneOf(Hide.class);
 	private final RenderCallback leaveOut = new RenderCallback()
@@ -144,6 +156,7 @@ public class DiscordAvatarPlugin extends Plugin
 			background = null;
 			renderCallbacks.unregister(leaveOut);
 			hider.restore();
+			overlayHider.restore();
 		}
 	}
 
@@ -158,6 +171,10 @@ public class DiscordAvatarPlugin extends Plugin
 		if (hide.contains(Hide.INTERFACE))
 		{
 			hider.hide(client.getWidgetRoots());
+		}
+		if (hide.contains(Hide.OVERLAYS))
+		{
+			overlayHider.hide();
 		}
 		Background current = background;
 		int[] camera = {client.getCameraX(), client.getCameraY(), client.getCameraZ(), client.getCameraPitch(), client.getCameraYaw()};

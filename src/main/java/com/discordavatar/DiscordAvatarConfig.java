@@ -57,6 +57,12 @@ public interface DiscordAvatarConfig extends Config
 		return true;
 	}
 
+	@ConfigItem(keyName = "hideOverlays", name = "Hide overlays", description = "Leave overlays from other plugins out of captured backgrounds", position = 11, hidden = true)
+	default boolean hideOverlays()
+	{
+		return true;
+	}
+
 	@Range(max = 359)
 	@ConfigItem(keyName = "angle", name = "View angle", description = "Turn the character (180 = other side)", position = 2)
 	default int angle()

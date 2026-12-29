@@ -51,6 +51,6 @@ public class DiscordAvatarConfigTest
 			}
 		}
 		assertTrue(found);
-		assertEquals("xx-xx", boxes.toString());
+		assertEquals("xx-xxx", boxes.toString());
 	}
 }

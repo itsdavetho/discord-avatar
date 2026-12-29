@@ -5,14 +5,17 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.awt.Color;
+import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.lang.reflect.Proxy;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import javax.imageio.ImageIO;
 import net.runelite.api.NPC;
@@ -21,6 +24,7 @@ import net.runelite.api.Projectile;
 import net.runelite.api.Renderable;
 import net.runelite.api.TileItem;
 import net.runelite.api.widgets.Widget;
+import net.runelite.client.ui.overlay.Overlay;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -101,6 +105,35 @@ public class BackgroundTest
 			things.forEach((kind, thing) -> assertEquals(ticked + " " + kind, ticked == kind, Hide.leavesOut(EnumSet.of(ticked), thing, me)));
 			assertFalse(Hide.leavesOut(EnumSet.allOf(Hide.class), thing(Projectile.class), me));
 		}
+	}
+
+	private static Overlay overlay()
+	{
+		return new Overlay()
+		{
+			@Override
+			public Dimension render(Graphics2D g)
+			{
+				return null;
+			}
+		};
+	}
+
+	@Test
+	public void overlaysComeBackUnlessTheirPluginWasTurnedOff()
+	{
+		Overlay kept = overlay(), late = overlay(), off = overlay();
+		List<Overlay> showing = new ArrayList<>(Arrays.asList(kept, off));
+		OverlayHider hider = new OverlayHider(() -> new ArrayList<>(showing), showing::remove, showing::add, o -> o != off);
+		hider.hide();
+		assertTrue(showing.isEmpty());
+		showing.add(late);
+		hider.hide();
+		assertTrue(showing.isEmpty());
+		hider.restore();
+		assertEquals(Arrays.asList(kept, late), showing);
+		hider.restore();
+		assertEquals(2, showing.size());
 	}
 
 	@Test

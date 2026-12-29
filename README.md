@@ -46,12 +46,12 @@ your pictures and IP address can be seen on the way.
 ## Capture a background
 
 **Capture background** records about 3 seconds of the game view for use behind the clan photo. Tick what to
-hide in the panel: yourself, other players, NPCs, ground items and the interface. They disappear only on your screen,
+hide in the panel: yourself, other players, NPCs, ground items, the interface and other plugins' overlays. They disappear only on your screen,
 and come back when it is done. If you keep the interface or players, their chat and names are in the picture.
 
 1. Use resizable mode, stand somewhere nice and point the camera low and level.
 2. Press the button and leave the camera alone until the preview opens.
-3. Check that nothing is showing that should not be, such as overlays from other plugins, then press **Save** or **Retake**.
+3. Check that nothing is showing that should not be, then press **Save** or **Retake**.
 
 Backgrounds are saved in `.runelite/discord-avatar/backgrounds/`. They are not sent to the bot yet.
 
