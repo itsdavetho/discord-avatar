@@ -3,7 +3,7 @@ package com.discordavatar;
 import net.runelite.api.gameval.AnimationID;
 
 /** What the character does in the picture. Emotes only play on your own screen. */
-enum Pose
+public enum Pose
 {
 	IDLE("Standing", -1),
 	LIVE("Whatever I'm doing", -1),
