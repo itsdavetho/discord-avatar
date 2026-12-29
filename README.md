@@ -43,6 +43,17 @@ An `https` address from a tunnel or reverse proxy works too, and then no port ha
 The plugin never sends your key. It signs each upload with it, and the bot checks the signature. Over plain `http`
 your pictures and IP address can be seen on the way.
 
+## Capture a background
+
+**Capture background** records about 3 seconds of the game view for use behind the clan photo. You, other players, NPCs
+and the interface disappear on your screen while it records.
+
+1. Use resizable mode, stand somewhere nice and point the camera low and level.
+2. Press the button and leave the camera alone until the preview opens.
+3. Check that no names, chat or overlays from other plugins are showing, then press **Save** or **Retake**.
+
+Backgrounds are saved in `.runelite/discord-avatar/backgrounds/`. They are not sent to the bot yet.
+
 ## Settings
 
 | Setting | What it does |
@@ -50,6 +61,7 @@ your pictures and IP address can be seen on the way.
 | View angle | Turns the character. Try 195 if it faces away. |
 | Sway degrees | How far the full body turns each way. 0 keeps it still. |
 | Head framing | Lower zooms in closer on the head. |
+| Keep NPCs in backgrounds | Leaves NPCs in captured backgrounds. Players are always hidden. |
 
 ## If something goes wrong
 

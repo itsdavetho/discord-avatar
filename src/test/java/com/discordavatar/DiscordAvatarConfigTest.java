@@ -17,7 +17,7 @@ public class DiscordAvatarConfigTest
 		return (DiscordAvatarConfig) Proxy.newProxyInstance(DiscordAvatarConfig.class.getClassLoader(),
 			new Class<?>[]{DiscordAvatarConfig.class},
 			(proxy, method, args) -> method.getReturnType() == Pose.class ? Pose.WAVE
-				: method.getReturnType() == int.class ? (Object) 1 : "text");
+				: method.getReturnType() == int.class ? (Object) 1 : method.getReturnType() == boolean.class ? (Object) false : "text");
 	}
 
 	@Test
@@ -34,7 +34,7 @@ public class DiscordAvatarConfigTest
 	@Test
 	public void panelOpensWithTheSavedAnimation()
 	{
-		DiscordAvatarPanel panel = new DiscordAvatarPanel(config(), null, () -> { });
+		DiscordAvatarPanel panel = new DiscordAvatarPanel(config(), null, () -> { }, () -> { });
 		boolean found = false;
 		for (java.awt.Component c : panel.getComponents())
 		{

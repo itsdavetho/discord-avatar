@@ -27,6 +27,12 @@ public interface DiscordAvatarConfig extends Config
 		return Pose.IDLE;
 	}
 
+	@ConfigItem(keyName = "keepNpcs", name = "Keep NPCs in backgrounds", description = "Show NPCs in captured backgrounds. Players are always hidden", position = 5)
+	default boolean keepNpcs()
+	{
+		return false;
+	}
+
 	@Range(max = 359)
 	@ConfigItem(keyName = "angle", name = "View angle", description = "Turn the character (180 = other side)", position = 2)
 	default int angle()

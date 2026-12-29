@@ -13,9 +13,10 @@ import net.runelite.client.ui.PluginPanel;
 class DiscordAvatarPanel extends PluginPanel
 {
 	private final JButton button = new JButton("Send to Discord");
+	private final JButton background = new JButton("Capture background");
 	private final JLabel status = new JLabel("Ready");
 
-	DiscordAvatarPanel(DiscordAvatarConfig config, ConfigManager configManager, Runnable onClick)
+	DiscordAvatarPanel(DiscordAvatarConfig config, ConfigManager configManager, Runnable onClick, Runnable onBackground)
 	{
 		setLayout(new GridLayout(0, 1, 0, 6));
 		JTextField url = new JTextField(config.url());
@@ -45,6 +46,9 @@ class DiscordAvatarPanel extends PluginPanel
 			onClick.run();
 		});
 		add(button);
+		background.setToolTipText("Records 3 seconds of the game view without you, other players or the interface");
+		background.addActionListener(e -> onBackground.run());
+		add(background);
 		add(status);
 	}
 
@@ -55,6 +59,7 @@ class DiscordAvatarPanel extends PluginPanel
 			status.setText("<html>" + text + "</html>");
 			status.setToolTipText(text);
 			button.setEnabled(!busy);
+			background.setEnabled(!busy);
 		});
 	}
 }

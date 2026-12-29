@@ -1,28 +1,37 @@
 package com.discordavatar;
 
 import com.google.inject.Provides;
+import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.stream.Collectors;
 import javax.imageio.ImageIO;
 import javax.inject.Inject;
+import javax.swing.SwingUtilities;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
 import net.runelite.api.Model;
+import net.runelite.api.NPC;
 import net.runelite.api.Player;
+import net.runelite.api.Renderable;
 import net.runelite.api.events.ClientTick;
 import net.runelite.client.RuneLite;
 import net.runelite.client.callback.ClientThread;
+import net.runelite.client.callback.RenderCallback;
+import net.runelite.client.callback.RenderCallbackManager;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
 import net.runelite.client.ui.ClientToolbar;
+import net.runelite.client.ui.DrawManager;
 import net.runelite.client.ui.NavigationButton;
 import okhttp3.Call;
 import okhttp3.Callback;
@@ -43,6 +52,8 @@ public class DiscordAvatarPlugin extends Plugin
 	@Inject private DiscordAvatarConfig config;
 	@Inject private ConfigManager configManager;
 	@Inject private OkHttpClient http;
+	@Inject private DrawManager drawManager;
+	@Inject private RenderCallbackManager renderCallbacks;
 	@Inject private ScheduledExecutorService executor;
 
 	private DiscordAvatarPanel panel;
@@ -50,6 +61,18 @@ public class DiscordAvatarPlugin extends Plugin
 
 	private Recorder recorder; // null when not capturing
 	private Pose pose = Pose.IDLE;
+
+	private final InterfaceHider hider = new InterfaceHider();
+	private Background background; // null when not capturing
+	private boolean keepNpcs;
+	private final RenderCallback withoutPeople = new RenderCallback()
+	{
+		@Override
+		public boolean addEntity(Renderable renderable, boolean ui)
+		{
+			return !(renderable instanceof Player || (renderable instanceof NPC && !keepNpcs));
+		}
+	};
 
 	@Provides
 	DiscordAvatarConfig provideConfig(ConfigManager manager)
@@ -60,7 +83,8 @@ public class DiscordAvatarPlugin extends Plugin
 	@Override
 	protected void startUp()
 	{
-		panel = new DiscordAvatarPanel(config, configManager, () -> clientThread.invoke(this::startCapture));
+		panel = new DiscordAvatarPanel(config, configManager, () -> clientThread.invoke(this::startCapture),
+			() -> clientThread.invoke(this::startBackground));
 		BufferedImage icon = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
 		java.awt.Graphics2D g = icon.createGraphics();
 		g.setColor(new java.awt.Color(88, 101, 242));
@@ -74,11 +98,16 @@ public class DiscordAvatarPlugin extends Plugin
 	protected void shutDown()
 	{
 		recorder = null;
+		clientThread.invoke(this::stopBackground);
 		toolbar.removeNavigation(navButton);
 	}
 
 	private void startCapture()
 	{
+		if (background != null)
+		{
+			return;
+		}
 		if (client.getGameState() != GameState.LOGGED_IN)
 		{
 			panel.status("Log in first", false);
@@ -89,9 +118,95 @@ public class DiscordAvatarPlugin extends Plugin
 		panel.status(pose == Pose.LIVE ? "Do something, like chopping or walking..." : "Stand still...", true);
 	}
 
+	private void startBackground()
+	{
+		if (background != null || recorder != null)
+		{
+			return;
+		}
+		if (client.getGameState() != GameState.LOGGED_IN)
+		{
+			panel.status("Log in first", false);
+			return;
+		}
+		keepNpcs = config.keepNpcs();
+		background = new Background();
+		renderCallbacks.register(withoutPeople);
+		panel.status("Capturing. Keep the camera still...", true);
+	}
+
+	// Puts the interface and players back
+	private void stopBackground()
+	{
+		if (background != null)
+		{
+			background = null;
+			renderCallbacks.unregister(withoutPeople);
+			hider.restore();
+		}
+	}
+
+	private void backgroundTick()
+	{
+		if (client.getGameState() != GameState.LOGGED_IN)
+		{
+			stopBackground();
+			panel.status("Stopped. You are not logged in", false);
+			return;
+		}
+		hider.hide(client.getWidgetRoots());
+		Background current = background;
+		int[] camera = {client.getCameraX(), client.getCameraY(), client.getCameraZ(), client.getCameraPitch(), client.getCameraYaw()};
+		Background.State state = current.tick(camera, () ->
+		{
+			Rectangle view = new Rectangle(client.getViewportXOffset(), client.getViewportYOffset(), client.getViewportWidth(), client.getViewportHeight());
+			int width = client.getCanvasWidth(), height = client.getCanvasHeight();
+			drawManager.requestNextFrameListener(image -> current.add(image, view, width, height));
+		});
+		if (state == Background.State.RUNNING)
+		{
+			return;
+		}
+		stopBackground();
+		if (state == Background.State.CAMERA_MOVED)
+		{
+			panel.status("The camera moved. Stand still and try again", false);
+		}
+		else if (state == Background.State.TIMED_OUT)
+		{
+			panel.status("Timed out. Try again with the game window visible", false);
+		}
+		else
+		{
+			List<BufferedImage> frames = current.frames();
+			panel.status("Check the preview", false);
+			SwingUtilities.invokeLater(() -> BackgroundPreview.show(panel, frames,
+				() -> executor.execute(() -> saveBackground(frames)), () -> clientThread.invoke(this::startBackground)));
+		}
+	}
+
+	private void saveBackground(List<BufferedImage> frames)
+	{
+		String name = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss"));
+		try
+		{
+			Background.save(frames, new File(RuneLite.RUNELITE_DIR, "discord-avatar/backgrounds/" + name));
+			panel.status("Background saved as " + name, false);
+		}
+		catch (IOException e)
+		{
+			panel.status("Failed: " + e.getMessage(), false);
+		}
+	}
+
 	@Subscribe
 	public void onClientTick(ClientTick event)
 	{
+		if (background != null)
+		{
+			backgroundTick();
+			return;
+		}
 		if (recorder == null)
 		{
 			return;
