@@ -11,9 +11,15 @@ import java.awt.image.BufferedImage;
 import java.io.File;
 import java.lang.reflect.Proxy;
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.Map;
 import javax.imageio.ImageIO;
+import net.runelite.api.NPC;
+import net.runelite.api.Player;
+import net.runelite.api.Projectile;
+import net.runelite.api.Renderable;
+import net.runelite.api.TileItem;
 import net.runelite.api.widgets.Widget;
 import org.junit.Rule;
 import org.junit.Test;
@@ -74,6 +80,27 @@ public class BackgroundTest
 		}
 		assertEquals(Background.State.TIMED_OUT, state);
 		assertEquals(1, asked[0]);
+	}
+
+	private static <T extends Renderable> T thing(Class<T> type)
+	{
+		return type.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, (p, m, args) -> null));
+	}
+
+	@Test
+	public void eachCheckboxHidesOnlyItsOwnThings()
+	{
+		Player me = thing(Player.class);
+		Map<Hide, Renderable> things = new HashMap<>();
+		things.put(Hide.ME, me);
+		things.put(Hide.PLAYERS, thing(Player.class));
+		things.put(Hide.NPCS, thing(NPC.class));
+		things.put(Hide.ITEMS, thing(TileItem.class));
+		for (Hide ticked : Hide.values())
+		{
+			things.forEach((kind, thing) -> assertEquals(ticked + " " + kind, ticked == kind, Hide.leavesOut(EnumSet.of(ticked), thing, me)));
+			assertFalse(Hide.leavesOut(EnumSet.allOf(Hide.class), thing(Projectile.class), me));
+		}
 	}
 
 	@Test

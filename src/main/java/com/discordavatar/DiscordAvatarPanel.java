@@ -2,6 +2,7 @@ package com.discordavatar;
 
 import java.awt.GridLayout;
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPasswordField;
@@ -46,7 +47,14 @@ class DiscordAvatarPanel extends PluginPanel
 			onClick.run();
 		});
 		add(button);
-		background.setToolTipText("Records 3 seconds of the game view without you, other players or the interface");
+		add(new JLabel("Hide in backgrounds"));
+		for (Hide h : Hide.values())
+		{
+			JCheckBox box = new JCheckBox(h.label, h.on(config));
+			box.addActionListener(e -> configManager.setConfiguration("discordavatar", h.key, box.isSelected()));
+			add(box);
+		}
+		background.setToolTipText("Records 3 seconds of the game view without the things ticked above");
 		background.addActionListener(e -> onBackground.run());
 		add(background);
 		add(status);

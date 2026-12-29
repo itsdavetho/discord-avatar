@@ -9,7 +9,9 @@ import java.nio.file.Files;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.stream.Collectors;
 import javax.imageio.ImageIO;
@@ -18,7 +20,6 @@ import javax.swing.SwingUtilities;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
 import net.runelite.api.Model;
-import net.runelite.api.NPC;
 import net.runelite.api.Player;
 import net.runelite.api.Renderable;
 import net.runelite.api.events.ClientTick;
@@ -64,13 +65,13 @@ public class DiscordAvatarPlugin extends Plugin
 
 	private final InterfaceHider hider = new InterfaceHider();
 	private Background background; // null when not capturing
-	private boolean keepNpcs;
-	private final RenderCallback withoutPeople = new RenderCallback()
+	private Set<Hide> hide = EnumSet.noneOf(Hide.class);
+	private final RenderCallback leaveOut = new RenderCallback()
 	{
 		@Override
 		public boolean addEntity(Renderable renderable, boolean ui)
 		{
-			return !(renderable instanceof Player || (renderable instanceof NPC && !keepNpcs));
+			return !Hide.leavesOut(hide, renderable, client.getLocalPlayer());
 		}
 	};
 
@@ -129,9 +130,9 @@ public class DiscordAvatarPlugin extends Plugin
 			panel.status("Log in first", false);
 			return;
 		}
-		keepNpcs = config.keepNpcs();
+		hide = Hide.chosen(config);
 		background = new Background();
-		renderCallbacks.register(withoutPeople);
+		renderCallbacks.register(leaveOut);
 		panel.status("Capturing. Keep the camera still...", true);
 	}
 
@@ -141,7 +142,7 @@ public class DiscordAvatarPlugin extends Plugin
 		if (background != null)
 		{
 			background = null;
-			renderCallbacks.unregister(withoutPeople);
+			renderCallbacks.unregister(leaveOut);
 			hider.restore();
 		}
 	}
@@ -154,7 +155,10 @@ public class DiscordAvatarPlugin extends Plugin
 			panel.status("Stopped. You are not logged in", false);
 			return;
 		}
-		hider.hide(client.getWidgetRoots());
+		if (hide.contains(Hide.INTERFACE))
+		{
+			hider.hide(client.getWidgetRoots());
+		}
 		Background current = background;
 		int[] camera = {client.getCameraX(), client.getCameraY(), client.getCameraZ(), client.getCameraPitch(), client.getCameraYaw()};
 		Background.State state = current.tick(camera, () ->

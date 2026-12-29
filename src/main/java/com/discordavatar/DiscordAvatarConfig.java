@@ -27,10 +27,34 @@ public interface DiscordAvatarConfig extends Config
 		return Pose.IDLE;
 	}
 
-	@ConfigItem(keyName = "keepNpcs", name = "Keep NPCs in backgrounds", description = "Show NPCs in captured backgrounds. Players are always hidden", position = 5)
-	default boolean keepNpcs()
+	@ConfigItem(keyName = "hideMe", name = "Hide me", description = "Leave me out of captured backgrounds", position = 6, hidden = true)
+	default boolean hideMe()
 	{
-		return false;
+		return true;
+	}
+
+	@ConfigItem(keyName = "hidePlayers", name = "Hide other players", description = "Leave other players out of captured backgrounds", position = 7, hidden = true)
+	default boolean hidePlayers()
+	{
+		return true;
+	}
+
+	@ConfigItem(keyName = "hideNpcs", name = "Hide NPCs", description = "Leave NPCs out of captured backgrounds", position = 8, hidden = true)
+	default boolean hideNpcs()
+	{
+		return true;
+	}
+
+	@ConfigItem(keyName = "hideItems", name = "Hide ground items", description = "Leave ground items out of captured backgrounds", position = 9, hidden = true)
+	default boolean hideItems()
+	{
+		return true;
+	}
+
+	@ConfigItem(keyName = "hideInterface", name = "Hide the interface", description = "Leave the interface out of captured backgrounds", position = 10, hidden = true)
+	default boolean hideInterface()
+	{
+		return true;
 	}
 
 	@Range(max = 359)
