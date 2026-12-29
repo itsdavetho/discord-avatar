@@ -32,10 +32,13 @@ class Signer
 		}
 	}
 
-	/** Splits a code from /avatar into {address, key}. The address is null when the code is only a key. */
+	/**
+	 * Splits a code from /avatar into {address, key}. The address is null when the code is only a key.
+	 * Removes spaces, line breaks and Discord's | and ` marks, which are easily copied along and never part of a code.
+	 */
 	static String[] split(String code)
 	{
-		String text = code.trim();
+		String text = code.replaceAll("[\\s\\p{Z}\\p{C}|`]", "");
 		int hash = text.lastIndexOf('#');
 		return hash < 0 ? new String[]{null, text} : new String[]{text.substring(0, hash), text.substring(hash + 1)};
 	}

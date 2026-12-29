@@ -22,4 +22,16 @@ public class SignerTest
 		assertArrayEquals(new String[]{"http://1.2.3.4:8080/upload", "abc-_1"}, Signer.split(" http://1.2.3.4:8080/upload#abc-_1 "));
 		assertArrayEquals(new String[]{null, "abc"}, Signer.split("abc"));
 	}
+
+	@Test
+	public void cleansCopiedCodes()
+	{
+		String[] key = {null, "aB3-_xyz"};
+		for (String copied : new String[]{"aB3- _xyz", " aB3-_xyz\n", "||`aB3-_xyz`||", "aB3-\r\n_xyz", "aB3-\u00a0_x\u200byz"})
+		{
+			assertArrayEquals(key, Signer.split(copied));
+		}
+		assertArrayEquals(new String[]{"http://1.2.3.4:8080/upload", "abc"}, Signer.split("||`http://1.2.3.4:8080/up load#a bc`||"));
+		assertArrayEquals(new String[]{null, ""}, Signer.split("  "));
+	}
 }

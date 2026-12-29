@@ -36,8 +36,8 @@ class DiscordAvatarPanel extends PluginPanel
 			if (code[0] != null)
 			{
 				url.setText(code[0]);
-				key.setText(code[1]);
 			}
+			key.setText(code[1]);
 			// Save what's in the boxes, then capture
 			configManager.setConfiguration("discordavatar", "url", url.getText().trim());
 			configManager.setConfiguration("discordavatar", "key", new String(key.getPassword()).trim());
