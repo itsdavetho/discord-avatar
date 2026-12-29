@@ -77,6 +77,7 @@ public class DiscordAvatarPlugin extends Plugin
 	}, o -> overlayManager.remove(o), o -> overlayManager.add(o),
 		o -> o.getPlugin() == null || pluginManager.isPluginActive(o.getPlugin()));
 	private Background background; // null when not capturing
+	private int drawnAbove; // the game's own setting, put back afterwards
 	private Set<Hide> hide = EnumSet.noneOf(Hide.class);
 	private final RenderCallback leaveOut = new RenderCallback()
 	{
@@ -144,6 +145,7 @@ public class DiscordAvatarPlugin extends Plugin
 			return;
 		}
 		hide = Hide.chosen(config);
+		drawnAbove = client.getDraw2DMask();
 		background = new Background();
 		renderCallbacks.register(leaveOut);
 		panel.status("Capturing. Keep the camera still...", true);
@@ -158,6 +160,7 @@ public class DiscordAvatarPlugin extends Plugin
 			renderCallbacks.unregister(leaveOut);
 			hider.restore();
 			overlayHider.restore();
+			client.setDraw2DMask(drawnAbove);
 		}
 	}
 
@@ -172,6 +175,10 @@ public class DiscordAvatarPlugin extends Plugin
 		if (hide.contains(Hide.INTERFACE))
 		{
 			hider.hide(client.getWidgetRoots());
+		}
+		if (hide.contains(Hide.ABOVE))
+		{
+			client.setDraw2DMask(Client.DRAW_2D_NONE);
 		}
 		if (hide.contains(Hide.OVERLAYS))
 		{
@@ -355,7 +362,7 @@ public class DiscordAvatarPlugin extends Plugin
 					bodyDelays.add(total / count);
 				}
 				File full = new File(dir, "full.gif");
-				GifWriter.write(ModelRenderer.render(body, turns, 256, 0), bodyDelays, full);
+				GifWriter.write(ModelRenderer.render(body, turns, 384, 0), bodyDelays, full);
 
 				if (!standing)
 				{

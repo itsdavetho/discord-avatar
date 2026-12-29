@@ -23,8 +23,9 @@ class Background
 		RUNNING, DONE, CAMERA_MOVED, TIMED_OUT
 	}
 
-	static final int WIDTH = 960, HEIGHT = 600; // of the clan photo
-	private static final int LARGEST = 1280;
+	static final int WIDTH = 960, HEIGHT = 600; // of the clan photo, in PhotoLayout's units
+	static final int SAVED_WIDTH = 1280, SAVED_HEIGHT = 800;
+	private static final int LARGEST = 1600;
 	private static final double GLITCH = 8;
 	static final int FRAMES = 30, FRAME_MS = 100;
 	private static final int SETTLE_TICKS = 15; // time for the interface and players to disappear
@@ -90,14 +91,14 @@ class Background
 	/** One part of a captured picture at the size of the clan photo. */
 	static BufferedImage cut(BufferedImage picture, Rectangle box)
 	{
-		return draw(picture, box, WIDTH, HEIGHT);
+		return draw(picture, box, SAVED_WIDTH, SAVED_HEIGHT);
 	}
 
 	private static BufferedImage draw(Image picture, Rectangle from, int width, int height)
 	{
 		BufferedImage out = new BufferedImage(width, height, BufferedImage.TYPE_3BYTE_BGR);
 		Graphics2D g = out.createGraphics();
-		g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+		g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
 		g.drawImage(picture, 0, 0, width, height, from.x, from.y, from.x + from.width, from.y + from.height, null);
 		g.dispose();
 		return out;

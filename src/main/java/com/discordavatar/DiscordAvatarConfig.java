@@ -63,6 +63,12 @@ public interface DiscordAvatarConfig extends Config
 		return true;
 	}
 
+	@ConfigItem(keyName = "hideAbove", name = "Hide things above heads", description = "Leave hitsplats, health bars and overhead text out of captured backgrounds", position = 12, hidden = true)
+	default boolean hideAbove()
+	{
+		return true;
+	}
+
 	@Range(max = 359)
 	@ConfigItem(keyName = "angle", name = "View angle", description = "Turn the character (180 = other side)", position = 2)
 	default int angle()

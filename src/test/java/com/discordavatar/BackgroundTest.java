@@ -273,7 +273,7 @@ public class BackgroundTest
 		BufferedImage frame = Background.cut(canvas(960, 600, new Rectangle(0, 0, 960, 600)), new Rectangle(0, 0, 960, 600));
 		Background.save(Arrays.asList(frame, frame), out);
 		assertEquals(2, out.list().length);
-		assertEquals(Background.HEIGHT, ImageIO.read(new File(out, "01.jpg")).getHeight());
+		assertEquals(Background.SAVED_HEIGHT, ImageIO.read(new File(out, "01.jpg")).getHeight());
 	}
 
 	private static Widget widget(Map<Widget, Boolean> hidden, int type, boolean startsHidden, Widget... children)
