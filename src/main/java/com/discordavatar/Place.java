@@ -11,6 +11,7 @@ class Place
 	static final double SMALLEST = 30, LARGEST = 390;
 
 	double x, feet, size, turn; // turn is in degrees, clockwise, around the middle of the body
+	int look = -1; // which dummy, so it stays the same person when the rank changes
 
 	Place(double x, double feet, double size)
 	{

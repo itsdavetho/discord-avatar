@@ -54,9 +54,10 @@ class BackgroundPreview extends JComponent
 	private final int width, height; // of the captured pictures
 	private int step;
 	boolean cropping = true;
-	private List<Place> places = PhotoLayout.automatic(8); // highest rank first
+	private List<Place> places = new ArrayList<>(); // highest rank first
 	private boolean arranged; // someone was moved by hand
 	private Place selected;
+	Runnable onSelect = () -> { };
 
 	/** townsfolk stand in for the members. Plain figures are drawn when there are none. */
 	BackgroundPreview(List<BufferedImage> frames, List<BufferedImage> townsfolk)
@@ -66,6 +67,7 @@ class BackgroundPreview extends JComponent
 		width = frames.get(0).getWidth();
 		height = frames.get(0).getHeight();
 		crop = new CropBox(width, height);
+		people(8);
 		double scale = LONGEST / (double) Math.max(width, height);
 		setPreferredSize(new Dimension((int) (width * scale), (int) (height * scale)));
 		MouseAdapter mouse = new MouseAdapter()
@@ -79,6 +81,7 @@ class BackgroundPreview extends JComponent
 				x = e.getX();
 				y = e.getY();
 				grip = grip(e.getPoint());
+				onSelect.run();
 				repaint();
 			}
 
@@ -112,7 +115,15 @@ class BackgroundPreview extends JComponent
 	void people(int count)
 	{
 		places = arranged ? PhotoLayout.complete(places, count) : count == 0 ? new ArrayList<>() : PhotoLayout.automatic(count);
+		for (int n = 0; n < places.size(); n++)
+		{
+			if (places.get(n).look < 0)
+			{
+				places.get(n).look = n;
+			}
+		}
 		selected = null;
+		onSelect.run();
 		repaint();
 	}
 
@@ -127,6 +138,29 @@ class BackgroundPreview extends JComponent
 	String arrangement()
 	{
 		return arranged && !places.isEmpty() ? Place.json(places) : null;
+	}
+
+	/** 1 is the highest rank, 0 when nobody is selected. */
+	int rank()
+	{
+		return places.indexOf(selected) + 1;
+	}
+
+	/** Gives the selected person this rank. The others keep their order. */
+	void rank(int rank)
+	{
+		if (selected != null && rank != rank())
+		{
+			arranged = true;
+			places.remove(selected);
+			places.add(Math.max(0, Math.min(places.size(), rank - 1)), selected);
+			repaint();
+		}
+	}
+
+	int people()
+	{
+		return places.size();
 	}
 
 	Place selected()
@@ -225,7 +259,7 @@ class BackgroundPreview extends JComponent
 
 	private BufferedImage look(Place place)
 	{
-		return townsfolk.isEmpty() ? null : townsfolk.get(places.indexOf(place) % townsfolk.size());
+		return townsfolk.isEmpty() ? null : townsfolk.get(place.look % townsfolk.size());
 	}
 
 	private double wide(Place place)
@@ -352,7 +386,7 @@ class BackgroundPreview extends JComponent
 		low = Math.min(low, Background.HEIGHT - PhotoLayout.BOTTOM - PhotoLayout.NAMES);
 		int small = h < 100 ? 3 : 0;
 		label(g, "Player " + (places.indexOf(place) + 1), place.x, low + 18, 15 - small, Color.WHITE);
-		label(g, "[Level 3]", place.x, low + 32, 13 - small, new Color(255, 214, 120));
+		label(g, place == places.get(0) ? "[Highest rank]" : "[Level 3]", place.x, low + 32, 13 - small, new Color(255, 214, 120));
 		g.dispose();
 	}
 
@@ -421,15 +455,42 @@ class BackgroundPreview extends JComponent
 		JButton reset = new JButton("Reset people");
 		reset.addActionListener(e -> picture.reset());
 		options.add(reset);
-		JLabel help = new JLabel("Drag a person to move them. Click one, then use the square to resize or the dot to tilt. Player 1 is the highest rank.", JLabel.CENTER);
+		JLabel rankText = new JLabel();
+		JSlider rank = new JSlider(1, 2, 1);
+		rank.setSnapToTicks(true);
+		rank.setMajorTickSpacing(1);
+		rank.addChangeListener(e ->
+		{
+			if (rank.isEnabled())
+			{
+				picture.rank(rank.getValue());
+				rankText.setText("Rank: " + picture.rank() + " of " + picture.people());
+			}
+		});
+		picture.onSelect = () ->
+		{
+			int now = picture.rank();
+			rank.setEnabled(false); // so that showing the rank does not change it
+			rank.setMaximum(Math.max(1, picture.people()));
+			rank.setValue(Math.max(1, now));
+			rankText.setText(now == 0 ? "Click a person to set their rank" : "Rank: " + now + " of " + picture.people());
+			rank.setEnabled(now > 0);
+		};
+		picture.onSelect.run();
+		JPanel ranks = new JPanel(new FlowLayout());
+		ranks.add(rankText);
+		ranks.add(rank);
+		ranks.add(new JLabel("1 is the highest-ranking member"));
+		JLabel help = new JLabel("Drag a person to move them. Click one, then use the square to resize or the dot to tilt.", JLabel.CENTER);
 		JPanel buttons = new JPanel(new FlowLayout());
 		buttons.add(new JLabel("Check for names, chat or overlays that should not be there."));
 		buttons.add(button("Send to bot", window, () -> send.accept(picture.crop.box(), picture.arrangement())));
 		buttons.add(button("Only save", window, () -> save.accept(picture.crop.box(), picture.arrangement())));
 		buttons.add(button("Retake", window, retake));
 		buttons.add(button("Cancel", window, () -> { }));
-		JPanel below = new JPanel(new GridLayout(3, 1));
+		JPanel below = new JPanel(new GridLayout(4, 1));
 		below.add(help);
+		below.add(ranks);
 		below.add(options);
 		below.add(buttons);
 

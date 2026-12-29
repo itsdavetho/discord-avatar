@@ -54,7 +54,7 @@ and come back when it is done. If you keep the interface or players, their chat 
 3. In the preview, drag the **crop box** to choose what goes behind the photo, and change its size with the slider or
    mouse wheel. Untick **Crop box** to see the finished photo.
 4. The Men and Women show where members will stand. Drag one to move them. Click one, then drag the square to resize
-   or the dot to tilt, or use the mouse wheel (with Shift to tilt). Player 1 is the highest rank. If you move nobody,
+   or the dot to tilt, or use the mouse wheel (with Shift to tilt). Player 1 is the highest-ranking member: click a person and use the **Rank** slider to choose who gets that place. If you move nobody,
    the bot arranges everyone itself. If more members join than you placed, it puts them in the free spots.
 5. Check that nothing is showing that should not be, then press **Send to bot**, **Only save** or
    **Retake**. Only administrators of the Discord server can send one.

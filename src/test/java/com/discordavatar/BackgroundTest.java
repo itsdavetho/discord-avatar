@@ -299,6 +299,28 @@ public class BackgroundTest
 	}
 
 	@Test
+	public void ranksCanBeGivenToOtherPlaces()
+	{
+		BackgroundPreview p = new BackgroundPreview(Arrays.asList(canvas(960, 400, new Rectangle())), new ArrayList<>());
+		p.setSize(960, 400);
+		p.cropping = false;
+		p.people(3); // from the left: 2 1 3, with 230 between them
+		p.rank(1); // nobody is selected
+		assertEquals(0, p.rank());
+		assertNull(p.arrangement());
+		hold(p, MouseEvent.MOUSE_PRESSED, 710, 250);
+		assertEquals(3, p.rank());
+		int look = p.selected().look;
+		p.rank(2);
+		p.rank(1);
+		assertEquals(1, p.rank());
+		assertEquals(look, p.selected().look);
+		assertEquals("{\"people\": [[710.0, 346.0, 230.0, 0.0], [480.0, 346.0, 230.0, 0.0], [250.0, 346.0, 230.0, 0.0]]}", p.arrangement());
+		p.rank(99);
+		assertEquals(3, p.rank());
+	}
+
+	@Test
 	public void previewShowsTheBoxAndTheFinishedPhoto() throws Exception
 	{
 		BufferedImage view = canvas(1280, 720, new Rectangle(64, 0, 1152, 720));
