@@ -23,7 +23,9 @@ class Background
 		RUNNING, DONE, CAMERA_MOVED, TIMED_OUT
 	}
 
-	static final int WIDTH = 960, HEIGHT = 600;
+	static final int WIDTH = 960, HEIGHT = 600; // of the clan photo
+	private static final int LARGEST = 1280;
+	private static final double GLITCH = 8;
 	static final int FRAMES = 30, FRAME_MS = 100;
 	private static final int SETTLE_TICKS = 15; // time for the interface and players to disappear
 	private static final int TICKS_PER_FRAME = FRAME_MS / 20;
@@ -67,7 +69,7 @@ class Background
 		if (frames.size() < FRAMES)
 		{
 			double sx = picture.getWidth(null) / (double) canvasWidth, sy = picture.getHeight(null) / (double) canvasHeight;
-			frames.add(crop(picture, new Rectangle((int) Math.round(view.x * sx), (int) Math.round(view.y * sy),
+			frames.add(whole(picture, new Rectangle((int) Math.round(view.x * sx), (int) Math.round(view.y * sy),
 				(int) Math.round(view.width * sx), (int) Math.round(view.height * sy))));
 		}
 	}
@@ -77,18 +79,63 @@ class Background
 		return new ArrayList<>(frames);
 	}
 
-	/** The largest middle part with the right shape, scaled to WIDTH x HEIGHT. */
-	static BufferedImage crop(Image picture, Rectangle view)
+	/** The whole game view, made smaller when it is very large so 30 of them fit in memory. */
+	private static BufferedImage whole(Image picture, Rectangle view)
 	{
 		Rectangle v = view.intersection(new Rectangle(0, 0, picture.getWidth(null), picture.getHeight(null)));
-		int w = Math.min(v.width, v.height * WIDTH / HEIGHT), h = Math.min(v.height, v.width * HEIGHT / WIDTH);
-		int x = v.x + (v.width - w) / 2, y = v.y + (v.height - h) / 2;
-		BufferedImage out = new BufferedImage(WIDTH, HEIGHT, BufferedImage.TYPE_3BYTE_BGR);
+		double scale = Math.min(1, LARGEST / (double) Math.max(v.width, v.height));
+		return draw(picture, v, (int) Math.round(v.width * scale), (int) Math.round(v.height * scale));
+	}
+
+	/** One part of a captured picture at the size of the clan photo. */
+	static BufferedImage cut(BufferedImage picture, Rectangle box)
+	{
+		return draw(picture, box, WIDTH, HEIGHT);
+	}
+
+	private static BufferedImage draw(Image picture, Rectangle from, int width, int height)
+	{
+		BufferedImage out = new BufferedImage(width, height, BufferedImage.TYPE_3BYTE_BGR);
 		Graphics2D g = out.createGraphics();
 		g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-		g.drawImage(picture, 0, 0, WIDTH, HEIGHT, x, y, x + w, y + h, null);
+		g.drawImage(picture, 0, 0, width, height, from.x, from.y, from.x + from.width, from.y + from.height, null);
 		g.dispose();
 		return out;
+	}
+
+	/** Replaces a single picture that looks nothing like the ones around it, such as a half-drawn one. */
+	static List<BufferedImage> repair(List<BufferedImage> frames)
+	{
+		List<BufferedImage> out = new ArrayList<>(frames);
+		int last = frames.size() - 1;
+		for (int n = 0; n <= last && last >= 2; n++)
+		{
+			// At either end, compare with the two pictures next to it
+			BufferedImage a = frames.get(n == 0 ? 1 : n - 1), b = frames.get(n == 0 ? 2 : n == last ? n - 2 : n + 1);
+			double usual = difference(a, b), odd = Math.min(difference(frames.get(n), a), difference(frames.get(n), b));
+			if (odd > GLITCH && odd > 4 * usual)
+			{
+				out.set(n, a);
+			}
+		}
+		return out;
+	}
+
+	// Average difference per colour, 0 to 255, over a grid of points
+	private static double difference(BufferedImage a, BufferedImage b)
+	{
+		long sum = 0;
+		int points = 0;
+		for (int y = 4; y < a.getHeight(); y += 8)
+		{
+			for (int x = 4; x < a.getWidth(); x += 8)
+			{
+				int p = a.getRGB(x, y), q = b.getRGB(x, y);
+				sum += Math.abs((p >> 16 & 255) - (q >> 16 & 255)) + Math.abs((p >> 8 & 255) - (q >> 8 & 255)) + Math.abs((p & 255) - (q & 255));
+				points++;
+			}
+		}
+		return points == 0 ? 0 : sum / 3.0 / points;
 	}
 
 	/** Which picture to show at a step: forwards, then backwards, so the end meets the start. */

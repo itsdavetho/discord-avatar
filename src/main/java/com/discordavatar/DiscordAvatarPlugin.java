@@ -199,19 +199,19 @@ public class DiscordAvatarPlugin extends Plugin
 		}
 		else
 		{
-			List<BufferedImage> frames = current.frames();
+			List<BufferedImage> frames = Background.repair(current.frames());
 			panel.status("Check the preview", false);
 			SwingUtilities.invokeLater(() -> BackgroundPreview.show(panel, frames,
-				() -> executor.execute(() -> saveBackground(frames)), () -> clientThread.invoke(this::startBackground)));
+				box -> executor.execute(() -> saveBackground(frames, box)), () -> clientThread.invoke(this::startBackground)));
 		}
 	}
 
-	private void saveBackground(List<BufferedImage> frames)
+	private void saveBackground(List<BufferedImage> frames, Rectangle box)
 	{
 		String name = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss"));
 		try
 		{
-			Background.save(frames, new File(RuneLite.RUNELITE_DIR, "discord-avatar/backgrounds/" + name));
+			Background.save(frames.stream().map(f -> Background.cut(f, box)).collect(Collectors.toList()), new File(RuneLite.RUNELITE_DIR, "discord-avatar/backgrounds/" + name));
 			panel.status("Background saved as " + name, false);
 		}
 		catch (IOException e)

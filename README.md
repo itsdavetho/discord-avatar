@@ -51,7 +51,9 @@ and come back when it is done. If you keep the interface or players, their chat 
 
 1. Use resizable mode, stand somewhere nice and point the camera low and level.
 2. Press the button and leave the camera alone until the preview opens.
-3. Check that nothing is showing that should not be, then press **Save** or **Retake**.
+3. In the preview, drag the **crop box** to choose what goes behind the photo, and change its size with the slider or
+   mouse wheel. The dummy people show where members will stand. Untick **Crop box** to see the finished photo.
+4. Check that nothing is showing that should not be, then press **Save** or **Retake**.
 
 Backgrounds are saved in `.runelite/discord-avatar/backgrounds/`. They are not sent to the bot yet.
 

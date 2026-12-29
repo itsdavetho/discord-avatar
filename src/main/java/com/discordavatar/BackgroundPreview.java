@@ -1,63 +1,237 @@
 package com.discordavatar;
 
+import java.awt.AlphaComposite;
+import java.awt.BasicStroke;
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.GridLayout;
+import java.awt.Rectangle;
 import java.awt.RenderingHints;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
+import java.awt.geom.Area;
+import java.awt.geom.Ellipse2D;
+import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.List;
+import java.util.function.Consumer;
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
+import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JSlider;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import javax.swing.WindowConstants;
 
-/** Plays the captured background the way it will loop, before anything is kept. */
-class BackgroundPreview
+/** Plays the captured background the way it will loop. The crop box picks which part goes behind the clan photo. */
+class BackgroundPreview extends JComponent
 {
-	static void show(Component parent, List<BufferedImage> frames, Runnable save, Runnable retake)
+	private static final int LONGEST = 840;
+
+	private final List<BufferedImage> frames;
+	private final CropBox crop;
+	private final int width, height; // of the captured pictures
+	private int step;
+	boolean cropping = true;
+	int people = 8;
+
+	BackgroundPreview(List<BufferedImage> frames)
 	{
-		JDialog window = new JDialog(SwingUtilities.getWindowAncestor(parent), "Background preview");
-		int[] step = {0};
-		JComponent picture = new JComponent()
+		this.frames = frames;
+		width = frames.get(0).getWidth();
+		height = frames.get(0).getHeight();
+		crop = new CropBox(width, height);
+		double scale = LONGEST / (double) Math.max(width, height);
+		setPreferredSize(new Dimension((int) (width * scale), (int) (height * scale)));
+		MouseAdapter mouse = new MouseAdapter()
 		{
+			private int x, y;
+
 			@Override
-			protected void paintComponent(Graphics g)
+			public void mousePressed(MouseEvent e)
 			{
-				((Graphics2D) g).setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-				g.drawImage(frames.get(Background.pingPong(step[0], frames.size())), 0, 0, getWidth(), getHeight(), null);
+				x = e.getX();
+				y = e.getY();
+			}
+
+			@Override
+			public void mouseDragged(MouseEvent e)
+			{
+				if (cropping)
+				{
+					double scale = view(width, height).width / (double) width;
+					crop.move((e.getX() - x) / scale, (e.getY() - y) / scale);
+					repaint();
+				}
+				x = e.getX();
+				y = e.getY();
 			}
 		};
-		picture.setPreferredSize(new Dimension(Background.WIDTH * 3 / 4, Background.HEIGHT * 3 / 4));
-		Timer timer = new Timer(Background.FRAME_MS, e ->
+		addMouseListener(mouse);
+		addMouseMotionListener(mouse);
+	}
+
+	CropBox crop()
+	{
+		return crop;
+	}
+
+	void next()
+	{
+		step++;
+		repaint();
+	}
+
+	// The largest place for a picture of this shape, centred
+	private Rectangle view(int w, int h)
+	{
+		double scale = Math.min(getWidth() / (double) w, getHeight() / (double) h);
+		int vw = (int) (w * scale), vh = (int) (h * scale);
+		return new Rectangle((getWidth() - vw) / 2, (getHeight() - vh) / 2, vw, vh);
+	}
+
+	@Override
+	protected void paintComponent(Graphics graphics)
+	{
+		Graphics2D g = (Graphics2D) graphics.create();
+		g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+		g.setColor(Color.BLACK);
+		g.fillRect(0, 0, getWidth(), getHeight());
+		BufferedImage frame = frames.get(Background.pingPong(step, frames.size()));
+		Rectangle box = crop.box();
+		if (cropping)
 		{
-			step[0]++;
+			Rectangle v = view(width, height);
+			g.drawImage(frame, v.x, v.y, v.width, v.height, null);
+			double scale = v.width / (double) width;
+			Rectangle shown = new Rectangle(v.x + (int) (box.x * scale), v.y + (int) (box.y * scale), (int) (box.width * scale), (int) (box.height * scale));
+			Area outside = new Area(v);
+			outside.subtract(new Area(shown));
+			g.setColor(new Color(0, 0, 0, 150));
+			g.fill(outside);
+			dummies(g, shown);
+			g.setColor(Color.WHITE);
+			g.setStroke(new BasicStroke(2));
+			g.drawRect(shown.x, shown.y, shown.width - 1, shown.height - 1);
+		}
+		else
+		{
+			Rectangle v = view(Background.WIDTH, Background.HEIGHT);
+			g.drawImage(frame, v.x, v.y, v.x + v.width, v.y + v.height, box.x, box.y, box.x + box.width, box.y + box.height, null);
+			dummies(g, v);
+		}
+		g.dispose();
+	}
+
+	private void dummies(Graphics2D graphics, Rectangle photo)
+	{
+		if (people == 0)
+		{
+			return;
+		}
+		Graphics2D g = (Graphics2D) graphics.create();
+		g.translate(photo.x, photo.y);
+		g.scale(photo.width / (double) Background.WIDTH, photo.height / (double) Background.HEIGHT);
+		g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.6f));
+		g.setStroke(new BasicStroke(2));
+		for (Rectangle r : PhotoLayout.spots(people))
+		{
+			double head = r.height * 0.17, middle = r.getCenterX();
+			Area body = new Area(new Ellipse2D.Double(middle - head / 2, r.y, head, head));
+			body.add(part(middle - r.width * 0.28, r.y + r.height * 0.18, r.width * 0.56, r.height * 0.4));
+			body.add(part(middle - r.width * 0.45, r.y + r.height * 0.2, r.width * 0.15, r.height * 0.36));
+			body.add(part(middle + r.width * 0.3, r.y + r.height * 0.2, r.width * 0.15, r.height * 0.36));
+			body.add(part(middle - r.width * 0.26, r.y + r.height * 0.5, r.width * 0.23, r.height * 0.5));
+			body.add(part(middle + r.width * 0.03, r.y + r.height * 0.5, r.width * 0.23, r.height * 0.5));
+			g.setColor(new Color(120, 190, 255));
+			g.fill(body);
+			g.setColor(new Color(10, 30, 60));
+			g.draw(body);
+			g.fill(part(middle - 35, r.getMaxY() + 5, 70, 12)); // name
+			g.fill(part(middle - 25, r.getMaxY() + 21, 50, 10)); // rank
+		}
+		g.dispose();
+	}
+
+	private static Area part(double x, double y, double w, double h)
+	{
+		return new Area(new RoundRectangle2D.Double(x, y, w, h, 10, 10));
+	}
+
+	/** save gets the chosen part of the captured pictures. */
+	static void show(Component parent, List<BufferedImage> frames, Consumer<Rectangle> save, Runnable retake)
+	{
+		JDialog window = new JDialog(SwingUtilities.getWindowAncestor(parent), "Background preview");
+		BackgroundPreview picture = new BackgroundPreview(frames);
+		Timer timer = new Timer(Background.FRAME_MS, e -> picture.next());
+
+		JSlider size = new JSlider(CropBox.SMALLEST, 100, 100);
+		size.addChangeListener(e ->
+		{
+			picture.crop.size(size.getValue());
+			picture.repaint();
+		});
+		picture.addMouseWheelListener(e ->
+		{
+			if (picture.cropping)
+			{
+				size.setValue(size.getValue() - 4 * e.getWheelRotation());
+			}
+		});
+		JCheckBox cropping = new JCheckBox("Crop box", true);
+		cropping.setToolTipText("Drag the box to move it. Untick to see only the finished photo");
+		cropping.addActionListener(e ->
+		{
+			picture.cropping = cropping.isSelected();
+			size.setEnabled(picture.cropping);
+			picture.repaint();
+		});
+		JComboBox<Integer> people = new JComboBox<>(new Integer[]{0, 2, 4, 8, 12, 16, 24, PhotoLayout.MOST});
+		people.setSelectedItem(picture.people);
+		people.addActionListener(e ->
+		{
+			picture.people = (Integer) people.getSelectedItem();
 			picture.repaint();
 		});
 
+		JPanel options = new JPanel(new FlowLayout());
+		options.add(cropping);
+		options.add(new JLabel("Size"));
+		options.add(size);
+		options.add(new JLabel("Dummy people"));
+		options.add(people);
 		JPanel buttons = new JPanel(new FlowLayout());
 		buttons.add(new JLabel("Check for names, chat or overlays that should not be there."));
-		buttons.add(button("Save", window, save));
+		buttons.add(button("Save", window, () -> save.accept(picture.crop.box())));
 		buttons.add(button("Retake", window, retake));
 		buttons.add(button("Cancel", window, () -> { }));
+		JPanel below = new JPanel(new GridLayout(2, 1));
+		below.add(options);
+		below.add(buttons);
 
 		window.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
-		window.addWindowListener(new java.awt.event.WindowAdapter()
+		window.addWindowListener(new WindowAdapter()
 		{
 			@Override
-			public void windowClosed(java.awt.event.WindowEvent e)
+			public void windowClosed(WindowEvent e)
 			{
 				timer.stop();
 			}
 		});
 		window.add(picture, BorderLayout.CENTER);
-		window.add(buttons, BorderLayout.SOUTH);
+		window.add(below, BorderLayout.SOUTH);
 		window.setResizable(false);
 		window.pack();
 		window.setLocationRelativeTo(window.getOwner());

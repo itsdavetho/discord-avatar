@@ -62,8 +62,8 @@ public class BackgroundTest
 		assertEquals(Background.FRAMES, b.frames().size());
 		assertTrue("ticks " + ticks, ticks >= 150 && ticks < 180);
 		BufferedImage frame = b.frames().get(0);
-		assertEquals(Background.WIDTH, frame.getWidth());
-		for (int[] p : new int[][]{{0, 0}, {959, 0}, {0, 599}, {959, 599}, {480, 300}})
+		assertEquals("1024x668", frame.getWidth() + "x" + frame.getHeight());
+		for (int[] p : new int[][]{{0, 0}, {1023, 0}, {0, 667}, {1023, 667}, {480, 300}})
 		{
 			assertEquals(Color.GREEN.getRGB(), frame.getRGB(p[0], p[1]));
 		}
@@ -137,6 +137,86 @@ public class BackgroundTest
 	}
 
 	@Test
+	public void replacesOneBrokenPictureButKeepsRealChanges()
+	{
+		BufferedImage good = canvas(96, 60, new Rectangle(0, 0, 96, 60)), bad = canvas(96, 60, new Rectangle());
+		for (int at = 0; at < 5; at++)
+		{
+			List<BufferedImage> frames = new ArrayList<>(java.util.Collections.nCopies(5, good));
+			frames.set(at, bad);
+			assertFalse("broken " + at, Background.repair(frames).contains(bad));
+		}
+		List<BufferedImage> change = Arrays.asList(good, good, bad, bad, bad);
+		assertEquals(change, Background.repair(change));
+	}
+
+	@Test
+	public void cropBoxKeepsItsShapeAndStaysInside()
+	{
+		CropBox crop = new CropBox(1280, 720);
+		assertEquals(new Rectangle(64, 0, 1152, 720), crop.box());
+		crop.move(-500, 300);
+		assertEquals(new Rectangle(0, 0, 1152, 720), crop.box());
+		crop.move(10, 0);
+		assertEquals(10, crop.box().x);
+		crop.size(50);
+		crop.move(9999, 9999);
+		Rectangle b = crop.box();
+		assertEquals(new Rectangle(704, 360, 576, 360), b);
+		crop.size(5);
+		assertEquals(CropBox.SMALLEST, crop.size());
+		assertTrue(new Rectangle(0, 0, 1280, 720).contains(crop.box()));
+		assertTrue(new Rectangle(0, 0, 300, 900).contains(new CropBox(300, 900).box()));
+	}
+
+	@Test
+	public void everyoneFitsInThePhoto()
+	{
+		for (int people = 1; people <= PhotoLayout.MOST; people++)
+		{
+			List<Rectangle> spots = PhotoLayout.spots(people);
+			assertEquals(people, spots.size());
+			for (Rectangle a : spots)
+			{
+				assertTrue(new Rectangle(0, 0, Background.WIDTH, Background.HEIGHT - 38).contains(a));
+				for (Rectangle b : spots)
+				{
+					assertTrue(a == b || !a.intersects(b));
+				}
+			}
+		}
+	}
+
+	@Test
+	public void previewShowsTheBoxAndTheFinishedPhoto() throws Exception
+	{
+		BufferedImage view = canvas(1280, 720, new Rectangle(64, 0, 1152, 720));
+		File sample = new File(System.getProperty("preview.background", ""));
+		if (sample.isFile())
+		{
+			view = ImageIO.read(sample);
+		}
+		BackgroundPreview preview = new BackgroundPreview(Arrays.asList(view));
+		preview.setSize(preview.getPreferredSize());
+		for (boolean cropping : new boolean[]{true, false})
+		{
+			preview.cropping = cropping;
+			preview.crop().size(cropping ? 70 : 100);
+			BufferedImage shown = new BufferedImage(preview.getWidth(), preview.getHeight(), BufferedImage.TYPE_INT_RGB);
+			preview.people = 0;
+			preview.paint(shown.getGraphics());
+			int before = shown.getRGB(shown.getWidth() / 2 - 40, shown.getHeight() * 3 / 4);
+			preview.people = cropping ? 8 : 16;
+			preview.paint(shown.getGraphics());
+			assertTrue(before != 0);
+			if (sample.isFile())
+			{
+				ImageIO.write(shown, "png", new File(sample.getParentFile(), "preview-" + cropping + ".png"));
+			}
+		}
+	}
+
+	@Test
 	public void loopsForwardsAndBackwards()
 	{
 		int[] order = new int[8];
@@ -149,7 +229,7 @@ public class BackgroundTest
 	public void savesReadablePictures() throws Exception
 	{
 		File out = new File(folder.getRoot(), "a/b");
-		BufferedImage frame = Background.crop(canvas(960, 600, new Rectangle(0, 0, 960, 600)), new Rectangle(0, 0, 960, 600));
+		BufferedImage frame = Background.cut(canvas(960, 600, new Rectangle(0, 0, 960, 600)), new Rectangle(0, 0, 960, 600));
 		Background.save(Arrays.asList(frame, frame), out);
 		assertEquals(2, out.list().length);
 		assertEquals(Background.HEIGHT, ImageIO.read(new File(out, "01.jpg")).getHeight());
