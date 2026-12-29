@@ -96,7 +96,8 @@ public class DiscordAvatarPlugin extends Plugin
 	@Override
 	protected void startUp()
 	{
-		panel = new DiscordAvatarPanel(config, configManager, () -> clientThread.invoke(this::startCapture),
+		panel = new DiscordAvatarPanel(config, (name, value) -> configManager.setConfiguration("discordavatar", name, value),
+			() -> clientThread.invoke(this::startCapture),
 			() -> clientThread.invoke(this::startBackground));
 		BufferedImage icon = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
 		java.awt.Graphics2D g = icon.createGraphics();
@@ -207,7 +208,11 @@ public class DiscordAvatarPlugin extends Plugin
 				List<BufferedImage> townsfolk = Townsfolk.draw(models);
 				SwingUtilities.invokeLater(() -> BackgroundPreview.show(panel, frames, townsfolk,
 					box -> executor.execute(() -> saveBackground(frames, box, false)),
-					box -> executor.execute(() -> saveBackground(frames, box, true)),
+					box ->
+					{
+						panel.saveBoxes(); // the key may have been changed while the preview was open
+						executor.execute(() -> saveBackground(frames, box, true));
+					},
 					() -> clientThread.invoke(this::startBackground)));
 			});
 		}

@@ -1,6 +1,7 @@
 package com.discordavatar;
 
 import java.awt.GridLayout;
+import java.util.function.BiConsumer;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
@@ -8,16 +9,16 @@ import javax.swing.JLabel;
 import javax.swing.JPasswordField;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
-import net.runelite.client.config.ConfigManager;
 import net.runelite.client.ui.PluginPanel;
 
 class DiscordAvatarPanel extends PluginPanel
 {
 	private final JButton button = new JButton("Send to Discord");
 	private final JButton background = new JButton("Capture background");
+	private final Runnable saveBoxes;
 	private final JLabel status = new JLabel("Ready");
 
-	DiscordAvatarPanel(DiscordAvatarConfig config, ConfigManager configManager, Runnable onClick, Runnable onBackground)
+	DiscordAvatarPanel(DiscordAvatarConfig config, BiConsumer<String, Object> settings, Runnable onClick, Runnable onBackground)
 	{
 		setLayout(new GridLayout(0, 1, 0, 6));
 		JTextField url = new JTextField(config.url());
@@ -31,7 +32,7 @@ class DiscordAvatarPanel extends PluginPanel
 		add(new JLabel("Animation"));
 		add(pose);
 		add(new JLabel("<html>Sends your images and IP to this URL</html>"));
-		button.addActionListener(e ->
+		saveBoxes = () ->
 		{
 			// A code from /avatar can hold the address too
 			String[] code = Signer.split(new String(key.getPassword()));
@@ -40,10 +41,13 @@ class DiscordAvatarPanel extends PluginPanel
 				url.setText(code[0]);
 			}
 			key.setText(code[1]);
-			// Save what's in the boxes, then capture
-			configManager.setConfiguration("discordavatar", "url", url.getText().trim());
-			configManager.setConfiguration("discordavatar", "key", new String(key.getPassword()).trim());
-			configManager.setConfiguration("discordavatar", "pose", (Pose) pose.getSelectedItem());
+			settings.accept("url", url.getText().trim());
+			settings.accept("key", new String(key.getPassword()).trim());
+			settings.accept("pose", pose.getSelectedItem());
+		};
+		button.addActionListener(e ->
+		{
+			saveBoxes.run();
 			onClick.run();
 		});
 		add(button);
@@ -51,13 +55,23 @@ class DiscordAvatarPanel extends PluginPanel
 		for (Hide h : Hide.values())
 		{
 			JCheckBox box = new JCheckBox(h.label, h.on(config));
-			box.addActionListener(e -> configManager.setConfiguration("discordavatar", h.key, box.isSelected()));
+			box.addActionListener(e -> settings.accept(h.key, box.isSelected()));
 			add(box);
 		}
 		background.setToolTipText("Records 3 seconds of the game view without the things ticked above");
-		background.addActionListener(e -> onBackground.run());
+		background.addActionListener(e ->
+		{
+			saveBoxes.run();
+			onBackground.run();
+		});
 		add(background);
 		add(status);
+	}
+
+	/** Keeps the address, key and animation as they are in the panel now. Use on the Swing thread. */
+	void saveBoxes()
+	{
+		saveBoxes.run();
 	}
 
 	void status(String text, boolean busy)
